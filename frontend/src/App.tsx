@@ -1,29 +1,30 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import {
   Activity,
-  AlertTriangle,
+  AlertOctagon,
   Bell,
   Cpu,
+  Download,
   Fan,
+  FastForward,
   Flame,
+  Gamepad2,
   Lock,
-  Minus,
-  Plus,
-  Radio,
+  Pause,
+  Play,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
-  SlidersHorizontal,
   Snowflake,
-  Terminal,
+  Square,
   Thermometer,
+  Tv,
   Unlock,
+  User,
   Volume2,
   VolumeX,
   Wind,
-  Zap,
-  Lightbulb,
-  Server
+  Zap
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -56,13 +57,17 @@ interface Decision {
 interface TelemetryMessage {
   sensor_data: SensorData;
   decision: Decision;
+  replayer_meta?: {
+    index: number;
+    total: number;
+    speed: number;
+  };
 }
 
 interface ChartPoint {
   time: string;
   temp: number;
   gas: number;
-  eco2: number;
 }
 
 export default function App() {
@@ -71,45 +76,86 @@ export default function App() {
   const [chartData, setChartData] = useState<ChartPoint[]>([]);
   const [connected, setConnected] = useState<boolean>(false);
   const [packetCount, setPacketCount] = useState<number>(0);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [crtEnabled, setCrtEnabled] = useState<boolean>(true);
   const [activeScenario, setActiveScenario] = useState<"normal" | "overheat" | "gas" | "fire" | "custom">("normal");
 
-  // Mode: "sandbox" (Jeu interactif) wla "dataset" (CSV Replayer)
+  // Mode: "sandbox" (Jeu Interactif) ou "dataset" (CSV Replayer)
   const [mode, setMode] = useState<"sandbox" | "dataset">("sandbox");
 
-  // Valeurs de simulation
+  // Replayer state
+  const [replayerRunning, setReplayerRunning] = useState<boolean>(false);
+  const [replayerPaused, setReplayerPaused] = useState<boolean>(false);
+  const [replayerIndex, setReplayerIndex] = useState<number>(0);
+  const [replayerTotal, setReplayerTotal] = useState<number>(62630);
+  const [replayerSpeed, setReplayerSpeed] = useState<number>(1.0);
+
+  // Valeurs Sandbox
   const [simTemp, setSimTemp] = useState<number>(21.5);
   const [simHumidity, setSimHumidity] = useState<number>(48.0);
   const [simGas, setSimGas] = useState<number>(25);
   const [simEco2, setSimEco2] = useState<number>(410);
   const [simFire, setSimFire] = useState<number>(0);
-  const [motionSalon, setMotionSalon] = useState<boolean>(false);
+  const [motionSalon, setMotionSalon] = useState<boolean>(true);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
 
-  // Synthesizer Audio Feedback for realistic alarms & clicks
-  const playTactileSound = (freq = 440, type: OscillatorType = "sine", duration = 0.08) => {
+  // SFX Synthesizer (Arcade / Sci-Fi Audio FX)
+  const playAudioFX = (type: "blip" | "alarm" | "laser" | "pneumatic") => {
     if (!soundEnabled) return;
     try {
       if (!audioCtxRef.current) {
         audioCtxRef.current = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
       }
       const ctx = audioCtxRef.current;
-      if (ctx.state === "suspended") {
-        ctx.resume();
-      }
+      if (ctx.state === "suspended") ctx.resume();
+
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
-      gain.gain.setValueAtTime(0.04, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + duration);
+
+      if (type === "blip") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(800, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(300, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.04, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.08);
+      } else if (type === "alarm") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.setValueAtTime(440, ctx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.22);
+      } else if (type === "pneumatic") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(140, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(40, ctx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.06, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.15);
+      } else if (type === "laser") {
+        osc.type = "square";
+        osc.frequency.setValueAtTime(1200, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(200, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.03, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.12);
+      }
     } catch {
-      // AudioContext unavailable or restricted by browser
+      // AudioContext unavailable
     }
   };
 
@@ -124,26 +170,32 @@ export default function App() {
         setTelemetry(msg);
         setPacketCount((c) => c + 1);
 
-        setHistory((prev) => [msg, ...prev.slice(0, 29)]);
+        if (msg.replayer_meta) {
+          setReplayerIndex(msg.replayer_meta.index);
+          setReplayerTotal(msg.replayer_meta.total);
+          setReplayerSpeed(msg.replayer_meta.speed);
+          setReplayerRunning(true);
+        }
+
+        setHistory((prev) => [msg, ...prev.slice(0, 24)]);
 
         const now = new Date();
         const timeLabel = `${now.getMinutes().toString().padStart(2, "0")}:${now.getSeconds().toString().padStart(2, "0")}`;
 
         setChartData((prev) => [
-          ...prev.slice(-19),
+          ...prev.slice(-18),
           {
             time: timeLabel,
             temp: parseFloat(msg.sensor_data.temperature.toFixed(1)),
-            gas: Math.round(msg.sensor_data.tvoc),
-            eco2: Math.round(msg.sensor_data.eco2)
+            gas: Math.round(msg.sensor_data.tvoc)
           }
         ]);
 
         if (msg.decision.alert_level === "danger") {
-          playTactileSound(880, "sawtooth", 0.15);
+          playAudioFX("alarm");
         }
       } catch (err) {
-        console.error("Erreur parsing WebSocket:", err);
+        console.error("Erreur WebSocket:", err);
       }
     };
     ws.onclose = () => setConnected(false);
@@ -151,7 +203,7 @@ export default function App() {
     return () => ws.close();
   }, [soundEnabled]);
 
-  // Envoi de la télémétrie vers le backend
+  // Envoi de télémétrie manuelle
   const sendSandboxTelemetry = async (
     temp = simTemp,
     hum = simHumidity,
@@ -177,7 +229,73 @@ export default function App() {
         body: JSON.stringify(payload)
       });
     } catch (e) {
-      console.error("Backend offline ou erreur réseau:", e);
+      console.error(e);
+    }
+  };
+
+  // Replayer API Calls
+  const startReplayer = async (startIndex = replayerIndex, speed = replayerSpeed) => {
+    try {
+      await fetch(`http://127.0.0.1:8000/api/replayer/start?start_index=${startIndex}&speed=${speed}`, { method: "POST" });
+      setReplayerRunning(true);
+      setReplayerPaused(false);
+      playAudioFX("laser");
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const pauseReplayer = async () => {
+    try {
+      await fetch("http://127.0.0.1:8000/api/replayer/pause", { method: "POST" });
+      setReplayerPaused(true);
+      playAudioFX("blip");
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const resumeReplayer = async () => {
+    try {
+      await fetch("http://127.0.0.1:8000/api/replayer/resume", { method: "POST" });
+      setReplayerPaused(false);
+      playAudioFX("blip");
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const stopReplayer = async () => {
+    try {
+      await fetch("http://127.0.0.1:8000/api/replayer/stop", { method: "POST" });
+      setReplayerRunning(false);
+      setReplayerPaused(false);
+      playAudioFX("pneumatic");
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const jumpReplayer = async (index: number) => {
+    try {
+      await fetch(`http://127.0.0.1:8000/api/replayer/jump?index=${index}`, { method: "POST" });
+      setReplayerIndex(index);
+      playAudioFX("laser");
+      if (!replayerRunning) {
+        startReplayer(index, replayerSpeed);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const changeSpeed = async (speed: number) => {
+    try {
+      await fetch(`http://127.0.0.1:8000/api/replayer/speed?speed=${speed}`, { method: "POST" });
+      setReplayerSpeed(speed);
+      playAudioFX("blip");
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -185,9 +303,9 @@ export default function App() {
   const triggerScenario = (type: "normal" | "overheat" | "gas" | "fire") => {
     setMode("sandbox");
     setActiveScenario(type);
-    playTactileSound(type === "fire" ? 620 : 350, "triangle", 0.09);
 
     if (type === "normal") {
+      playAudioFX("blip");
       setSimTemp(21.5);
       setSimHumidity(50.0);
       setSimGas(20);
@@ -195,6 +313,7 @@ export default function App() {
       setSimFire(0);
       sendSandboxTelemetry(21.5, 50.0, 20, 400, 0);
     } else if (type === "overheat") {
+      playAudioFX("laser");
       setSimTemp(34.5);
       setSimHumidity(36.0);
       setSimGas(45);
@@ -202,6 +321,7 @@ export default function App() {
       setSimFire(0);
       sendSandboxTelemetry(34.5, 36.0, 45, 460, 0);
     } else if (type === "gas") {
+      playAudioFX("pneumatic");
       setSimTemp(24.0);
       setSimHumidity(48.0);
       setSimGas(680);
@@ -209,6 +329,7 @@ export default function App() {
       setSimFire(0);
       sendSandboxTelemetry(24.0, 48.0, 680, 1450, 0);
     } else if (type === "fire") {
+      playAudioFX("alarm");
       setSimTemp(62.0);
       setSimHumidity(18.0);
       setSimGas(1200);
@@ -216,6 +337,18 @@ export default function App() {
       setSimFire(1);
       sendSandboxTelemetry(62.0, 18.0, 1200, 2500, 1);
     }
+  };
+
+  // Export JSON logs
+  const exportSessionLog = () => {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(history, null, 2));
+    const downloadAnchor = document.createElement("a");
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", `aura_telemetry_${Date.now()}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    playAudioFX("blip");
   };
 
   const data = telemetry?.sensor_data;
@@ -230,695 +363,737 @@ export default function App() {
   const isGas = decision?.status === "GAS_LEAK" || (!isFire && (currentGas > 300 || currentEco2 > 1000));
   const isOverheat = decision?.status === "OVERHEAT" || (!isFire && !isGas && currentTemp > 28.0);
 
-  // Status HUD dynamic style
-  const hudState = useMemo(() => {
-    if (isFire) return { class: "critical", label: "CRITIQUE // ALARME MAJEURE", color: "var(--accent-rose)" };
-    if (isGas || isOverheat) return { class: "warning", label: "ATTENTION // DÉVIATION PARAMÈTRES", color: "var(--accent-amber)" };
-    return { class: "nominal", label: "SYSTÈME NOMINAL // EN SURVEILLANCE", color: "var(--accent-emerald)" };
+  // DEFCON Threat Level Calculation (5 = Safe, 3 = Caution, 1 = Red Alert)
+  const defcon = useMemo(() => {
+    if (isFire) return { code: 1, label: "DEFCON 1 // CODE RED INFERNO", color: "var(--neon-rose)" };
+    if (isGas) return { code: 2, label: "DEFCON 2 // BIOHAZARD GAS BREACH", color: "var(--neon-amber)" };
+    if (isOverheat) return { code: 3, label: "DEFCON 3 // THERMAL OVERLOAD", color: "var(--neon-amber)" };
+    return { code: 5, label: "DEFCON 5 // ALL SYSTEMS NOMINAL", color: "var(--neon-emerald)" };
   }, [isFire, isGas, isOverheat]);
 
   return (
-    <div className="dashboard-root">
-      {/* ================= HEADER BRAND & CONTROLS ================= */}
-      <header className="top-navbar">
-        <div className="brand-section">
-          <div className="brand-glyph">
-            <Cpu size={22} />
+    <div className={`game-viewport ${crtEnabled ? "crt-scanlines" : ""}`}>
+      {/* ================= TOP GAMING HUD BAR ================= */}
+      <header className="hud-navbar">
+        <div className="hud-profile">
+          <div className="hud-avatar-box">
+            <Cpu size={24} />
           </div>
-          <div className="brand-title-wrap">
+          <div className="hud-title-zone">
             <h1>
-              AURA // DIGITAL TWIN
-              <span className="brand-version-badge">v2.4-STABLE</span>
+              AURA // SMART HOME SIMULATOR
+              <span className="hud-spec-tag">ARCADE HUD</span>
             </h1>
-            <div className="brand-subtitle">
-              Supervision IoT en temps réel • Télémétrie Industrielle & Moteur d'Inférence
+            <div className="hud-sub-specs">
+              <span>PILOT: ELYASSE // UNIT-01</span>
+              <span>•</span>
+              <span style={{ color: connected ? "var(--neon-emerald)" : "var(--neon-rose)" }}>
+                {connected ? "NEURAL LINK ONLINE" : "OFFLINE"} (#{packetCount})
+              </span>
             </div>
           </div>
         </div>
 
-        <div className="top-controls">
-          {/* Audio toggle */}
+        {/* Live Threat Level Bar */}
+        <div className="threat-meter-container">
+          <div className="threat-meter-labels">
+            <span style={{ color: defcon.color, fontWeight: 800 }}>{defcon.label}</span>
+            <span style={{ color: "var(--text-dim)" }}>THREAT LEVEL</span>
+          </div>
+          <div className="threat-meter-track">
+            <div className={`threat-meter-segment ${defcon.code <= 5 ? "active-green" : ""}`} />
+            <div className={`threat-meter-segment ${defcon.code <= 4 ? "active-green" : ""}`} />
+            <div className={`threat-meter-segment ${defcon.code <= 3 ? "active-amber" : ""}`} />
+            <div className={`threat-meter-segment ${defcon.code <= 2 ? "active-amber" : ""}`} />
+            <div className={`threat-meter-segment ${defcon.code === 1 ? "active-red" : ""}`} />
+          </div>
+        </div>
+
+        {/* Global Action Toggles */}
+        <div className="hud-actions">
+          {/* CRT effect toggle */}
+          <button
+            onClick={() => {
+              setCrtEnabled(!crtEnabled);
+              playAudioFX("blip");
+            }}
+            className={`game-btn-toggle ${crtEnabled ? "active" : ""}`}
+            title="Activer/Désactiver l'effet écran CRT arcade"
+          >
+            <Tv size={14} />
+            CRT {crtEnabled ? "ON" : "OFF"}
+          </button>
+
+          {/* Sound toggle */}
           <button
             onClick={() => {
               setSoundEnabled(!soundEnabled);
-              playTactileSound(520, "sine", 0.05);
+              playAudioFX("blip");
             }}
-            className="icon-action-btn"
-            title={soundEnabled ? "Couper le retour sonore" : "Activer le retour sonore"}
+            className={`game-btn-toggle ${soundEnabled ? "active" : ""}`}
+            title="Activer/Couper les effets sonores de jeu"
           >
-            {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            SFX
           </button>
 
           {/* Mode switch */}
-          <div className="mode-segmented-control">
-            <button
-              onClick={() => {
-                setMode("sandbox");
-                playTactileSound(400, "sine", 0.05);
-              }}
-              className={`mode-btn ${mode === "sandbox" ? "active" : ""}`}
-            >
-              <SlidersHorizontal size={14} />
-              Bac à sable (Interactif)
-            </button>
-            <button
-              onClick={() => {
-                setMode("dataset");
-                playTactileSound(400, "sine", 0.05);
-              }}
-              className={`mode-btn ${mode === "dataset" ? "active" : ""}`}
-            >
-              <Server size={14} />
-              Replayer CSV (Dataset)
-            </button>
-          </div>
-
-          {/* Status badge */}
-          <div className="status-pill">
-            <div className={`status-beacon ${connected ? "online" : "offline"}`} />
-            <span style={{ color: connected ? "var(--accent-emerald)" : "var(--accent-rose)", fontWeight: 700 }}>
-              {connected ? "TELEMETRY LIVE" : "DISCONNECTED"}
-            </span>
-            <span style={{ color: "var(--text-muted)", marginLeft: "4px" }}>
-              #{packetCount}
-            </span>
-          </div>
+          <button
+            onClick={() => {
+              const nextMode = mode === "sandbox" ? "dataset" : "sandbox";
+              setMode(nextMode);
+              playAudioFX("blip");
+            }}
+            className="game-btn-toggle"
+            style={{ borderColor: "var(--neon-amber)", color: "var(--neon-amber)" }}
+          >
+            <Gamepad2 size={14} />
+            MODE: {mode.toUpperCase()}
+          </button>
         </div>
       </header>
 
-      {/* ================= 3-COLUMN ARCHITECTURE ================= */}
-      <div className="dashboard-grid">
+      {/* ================= 3-COLUMN ARENA GRID ================= */}
+      <div className="game-arena-grid">
 
-        {/* ---------------- COLUMN 1: HARDWARE & ENVIRONMENT SIMULATOR ---------------- */}
-        <section className="panel-card">
-          <div className="panel-header">
-            <div className="panel-header-left">
-              <div className="panel-icon-wrap">
-                <SlidersHorizontal size={18} />
-              </div>
-              <div>
-                <div className="panel-title">Injecteur d'Environnement</div>
-                <div className="panel-desc">Simulation de conditions physiques réelles</div>
-              </div>
+        {/* ---------------- COLUMN 1: ARCADE CONTROL DECK ---------------- */}
+        <aside className="game-panel">
+          <div className="panel-game-title">
+            <div className="title-wrap">
+              <Gamepad2 size={16} color="var(--neon-cyan)" />
+              <span>COMMAND DECK // SIM</span>
             </div>
-            <span className="brand-version-badge" style={{ color: "var(--accent-cyan)" }}>
-              {mode.toUpperCase()}
+            <span className="tag-badge" style={{ color: "var(--neon-cyan)" }}>
+              {mode === "sandbox" ? "SANDBOX" : "REPLAYER"}
             </span>
           </div>
 
-          {/* SCENARIO TRIGGERS */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <div className="section-label">
-              <Zap size={12} color="var(--accent-amber)" />
-              Scénarios d'incident prédéfinis
-            </div>
-
-            <div className="scenarios-grid">
-              <button
-                onClick={() => triggerScenario("normal")}
-                className={`scenario-card-btn ${activeScenario === "normal" ? "active-scenario" : ""}`}
-                style={{ "--scenario-color": "var(--accent-emerald)" } as React.CSSProperties}
-              >
-                <div className="scenario-top-line">
-                  <span className="scenario-name">Nominal</span>
-                  <RotateCcw size={13} color="var(--accent-emerald)" />
+          {/* MODE: SANDBOX CONTROLS */}
+          {mode === "sandbox" ? (
+            <>
+              {/* Event Scenarios */}
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-dim)", letterSpacing: "0.06em" }}>
+                  TRIGGER MISSION EVENT :
                 </div>
-                <span className="scenario-sub">21.5°C • 20 ppb</span>
-              </button>
 
-              <button
-                onClick={() => triggerScenario("overheat")}
-                className={`scenario-card-btn ${activeScenario === "overheat" ? "active-scenario" : ""}`}
-                style={{ "--scenario-color": "var(--accent-amber)" } as React.CSSProperties}
-              >
-                <div className="scenario-top-line">
-                  <span className="scenario-name">Surchauffe</span>
-                  <Thermometer size={13} color="var(--accent-amber)" />
-                </div>
-                <span className="scenario-sub">34.5°C • Climatiseur</span>
-              </button>
-
-              <button
-                onClick={() => triggerScenario("gas")}
-                className={`scenario-card-btn ${activeScenario === "gas" ? "active-scenario" : ""}`}
-                style={{ "--scenario-color": "#ea580c" } as React.CSSProperties}
-              >
-                <div className="scenario-top-line">
-                  <span className="scenario-name">Fuite Gaz</span>
-                  <Wind size={13} color="#ea580c" />
-                </div>
-                <span className="scenario-sub">680 ppb • Vanne off</span>
-              </button>
-
-              <button
-                onClick={() => triggerScenario("fire")}
-                className={`scenario-card-btn ${activeScenario === "fire" ? "active-scenario" : ""}`}
-                style={{ "--scenario-color": "var(--accent-rose)" } as React.CSSProperties}
-              >
-                <div className="scenario-top-line">
-                  <span className="scenario-name">Incendie</span>
-                  <Flame size={13} color="var(--accent-rose)" />
-                </div>
-                <span className="scenario-sub">62.0°C • Alarme ON</span>
-              </button>
-            </div>
-          </div>
-
-          {/* PRECISION RANGE SLIDERS */}
-          <div className="sliders-container">
-            <div className="section-label">
-              <Terminal size={12} />
-              Ajustement Continu des Télémétries
-            </div>
-
-            {/* Slider 1: Temperature */}
-            <div className="slider-group">
-              <div className="slider-header">
-                <div className="slider-title">
-                  <Thermometer size={14} color={simTemp > 28 ? "var(--accent-amber)" : "var(--accent-cyan)"} />
-                  <span>Température Ambiante</span>
-                </div>
-                <div className="stepper-btn-group">
+                <div className="event-deck-grid">
                   <button
-                    className="stepper-btn"
-                    onClick={() => {
-                      const v = Math.max(-5, parseFloat((simTemp - 1).toFixed(1)));
+                    onClick={() => triggerScenario("normal")}
+                    className={`arcade-btn ${activeScenario === "normal" ? "active-event" : ""}`}
+                    style={{ "--event-color": "var(--neon-emerald)", "--event-color-dim": "rgba(0, 255, 136, 0.4)" } as React.CSSProperties}
+                  >
+                    <div className="btn-header-row">
+                      <span className="btn-label">[A] NOMINAL</span>
+                      <RotateCcw size={13} color="var(--neon-emerald)" />
+                    </div>
+                    <span className="btn-details">21.5°C • 20 ppb</span>
+                  </button>
+
+                  <button
+                    onClick={() => triggerScenario("overheat")}
+                    className={`arcade-btn ${activeScenario === "overheat" ? "active-event" : ""}`}
+                    style={{ "--event-color": "var(--neon-amber)", "--event-color-dim": "rgba(255, 170, 0, 0.4)" } as React.CSSProperties}
+                  >
+                    <div className="btn-header-row">
+                      <span className="btn-label">[B] SURCHAUFFE</span>
+                      <Thermometer size={13} color="var(--neon-amber)" />
+                    </div>
+                    <span className="btn-details">34.5°C • Clim ON</span>
+                  </button>
+
+                  <button
+                    onClick={() => triggerScenario("gas")}
+                    className={`arcade-btn ${activeScenario === "gas" ? "active-event" : ""}`}
+                    style={{ "--event-color": "#ea580c", "--event-color-dim": "rgba(234, 88, 12, 0.4)" } as React.CSSProperties}
+                  >
+                    <div className="btn-header-row">
+                      <span className="btn-label">[C] FUITE GAZ</span>
+                      <Wind size={13} color="#ea580c" />
+                    </div>
+                    <span className="btn-details">680 ppb • Vanne Lock</span>
+                  </button>
+
+                  <button
+                    onClick={() => triggerScenario("fire")}
+                    className={`arcade-btn ${activeScenario === "fire" ? "active-event" : ""}`}
+                    style={{ "--event-color": "var(--neon-rose)", "--event-color-dim": "rgba(255, 0, 85, 0.4)" } as React.CSSProperties}
+                  >
+                    <div className="btn-header-row">
+                      <span className="btn-label">[D] FEU CRITIQUE</span>
+                      <Flame size={13} color="var(--neon-rose)" />
+                    </div>
+                    <span className="btn-details">62°C • Sirène Max</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Parametric Cyber Sliders */}
+              <div className="cyber-sliders-box">
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--neon-cyan)" }}>
+                  MANUAL TELEMETRY INJECTOR
+                </div>
+
+                {/* Temp */}
+                <div className="cyber-slider-unit">
+                  <div className="slider-topline">
+                    <span style={{ color: "var(--text-dim)" }}>Température Cœur</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                      <button
+                        className="stepper-arrow-btn"
+                        onClick={() => {
+                          const v = Math.max(-5, parseFloat((simTemp - 1).toFixed(1)));
+                          setSimTemp(v);
+                          setActiveScenario("custom");
+                          sendSandboxTelemetry(v, simHumidity, simGas, simEco2, simFire);
+                        }}
+                      >-</button>
+                      <span className="metric-readout" style={{ color: simTemp > 50 ? "var(--neon-rose)" : simTemp > 28 ? "var(--neon-amber)" : "var(--neon-cyan)" }}>
+                        {simTemp.toFixed(1)} °C
+                      </span>
+                      <button
+                        className="stepper-arrow-btn"
+                        onClick={() => {
+                          const v = Math.min(80, parseFloat((simTemp + 1).toFixed(1)));
+                          setSimTemp(v);
+                          setActiveScenario("custom");
+                          sendSandboxTelemetry(v, simHumidity, simGas, simEco2, simFire);
+                        }}
+                      >+</button>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min="-5"
+                    max="80"
+                    step="0.5"
+                    value={simTemp}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
                       setSimTemp(v);
                       setActiveScenario("custom");
                       sendSandboxTelemetry(v, simHumidity, simGas, simEco2, simFire);
                     }}
-                  >
-                    <Minus size={10} />
-                  </button>
-                  <div
-                    className="slider-value-pill"
-                    style={{ color: simTemp > 50 ? "var(--accent-rose)" : simTemp > 28 ? "var(--accent-amber)" : "var(--accent-cyan)" }}
-                  >
-                    {simTemp.toFixed(1)} °C
-                  </div>
-                  <button
-                    className="stepper-btn"
-                    onClick={() => {
-                      const v = Math.min(80, parseFloat((simTemp + 1).toFixed(1)));
-                      setSimTemp(v);
-                      setActiveScenario("custom");
-                      sendSandboxTelemetry(v, simHumidity, simGas, simEco2, simFire);
-                    }}
-                  >
-                    <Plus size={10} />
-                  </button>
+                  />
                 </div>
-              </div>
-              <input
-                type="range"
-                min="-5"
-                max="80"
-                step="0.5"
-                value={simTemp}
-                onChange={(e) => {
-                  const val = parseFloat(e.target.value);
-                  setSimTemp(val);
-                  setActiveScenario("custom");
-                  sendSandboxTelemetry(val, simHumidity, simGas, simEco2, simFire);
-                }}
-              />
-              <div className="slider-limits">
-                <span>-5°C</span>
-                <span style={{ color: "var(--accent-amber)" }}>Clim: &gt;28°C</span>
-                <span style={{ color: "var(--accent-rose)" }}>Feu: &gt;50°C</span>
-                <span>80°C</span>
-              </div>
-            </div>
 
-            {/* Slider 2: Gas TVOC */}
-            <div className="slider-group">
-              <div className="slider-header">
-                <div className="slider-title">
-                  <Wind size={14} color={simGas > 300 ? "var(--accent-rose)" : "var(--accent-emerald)"} />
-                  <span>Composés Organiques (TVOC)</span>
-                </div>
-                <div className="stepper-btn-group">
-                  <button
-                    className="stepper-btn"
-                    onClick={() => {
-                      const v = Math.max(0, simGas - 50);
+                {/* Gas */}
+                <div className="cyber-slider-unit">
+                  <div className="slider-topline">
+                    <span style={{ color: "var(--text-dim)" }}>Gaz TVOC (ppb)</span>
+                    <span className="metric-readout" style={{ color: simGas > 300 ? "var(--neon-rose)" : "var(--neon-emerald)" }}>
+                      {simGas} ppb
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1600"
+                    step="10"
+                    value={simGas}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value);
                       setSimGas(v);
                       setActiveScenario("custom");
                       sendSandboxTelemetry(simTemp, simHumidity, v, simEco2, simFire);
                     }}
-                  >
-                    <Minus size={10} />
-                  </button>
-                  <div
-                    className="slider-value-pill"
-                    style={{ color: simGas > 300 ? "var(--accent-rose)" : "var(--accent-emerald)" }}
-                  >
-                    {simGas} ppb
+                  />
+                </div>
+
+                {/* eCO2 */}
+                <div className="cyber-slider-unit">
+                  <div className="slider-topline">
+                    <span style={{ color: "var(--text-dim)" }}>Pollution eCO2</span>
+                    <span className="metric-readout" style={{ color: simEco2 > 1000 ? "var(--neon-amber)" : "var(--neon-purple)" }}>
+                      {simEco2} ppm
+                    </span>
                   </div>
-                  <button
-                    className="stepper-btn"
-                    onClick={() => {
-                      const v = Math.min(1800, simGas + 50);
-                      setSimGas(v);
+                  <input
+                    type="range"
+                    min="400"
+                    max="3000"
+                    step="25"
+                    value={simEco2}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value);
+                      setSimEco2(v);
                       setActiveScenario("custom");
-                      sendSandboxTelemetry(simTemp, simHumidity, v, simEco2, simFire);
+                      sendSandboxTelemetry(simTemp, simHumidity, simGas, v, simFire);
                     }}
-                  >
-                    <Plus size={10} />
-                  </button>
+                  />
                 </div>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="1800"
-                step="10"
-                value={simGas}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value);
-                  setSimGas(val);
-                  setActiveScenario("custom");
-                  sendSandboxTelemetry(simTemp, simHumidity, val, simEco2, simFire);
-                }}
-              />
-              <div className="slider-limits">
-                <span>0 ppb (Pur)</span>
-                <span style={{ color: "var(--accent-rose)" }}>Seuil Alerte: 300 ppb</span>
-                <span>1800 ppb</span>
-              </div>
-            </div>
 
-            {/* Slider 3: eCO2 */}
-            <div className="slider-group">
-              <div className="slider-header">
-                <div className="slider-title">
-                  <Activity size={14} color={simEco2 > 1000 ? "var(--accent-amber)" : "var(--accent-violet)"} />
-                  <span>Concentration eCO2</span>
-                </div>
-                <div
-                  className="slider-value-pill"
-                  style={{ color: simEco2 > 1000 ? "var(--accent-amber)" : "var(--accent-violet)" }}
-                >
-                  {simEco2} ppm
+                {/* Humidity */}
+                <div className="cyber-slider-unit">
+                  <div className="slider-topline">
+                    <span style={{ color: "var(--text-dim)" }}>Humidité (%)</span>
+                    <span className="metric-readout" style={{ color: "var(--neon-cyan)" }}>
+                      {simHumidity.toFixed(0)} %
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="10"
+                    max="95"
+                    step="1"
+                    value={simHumidity}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value);
+                      setSimHumidity(v);
+                      setActiveScenario("custom");
+                      sendSandboxTelemetry(simTemp, v, simGas, simEco2, simFire);
+                    }}
+                  />
                 </div>
               </div>
-              <input
-                type="range"
-                min="400"
-                max="3200"
-                step="25"
-                value={simEco2}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value);
-                  setSimEco2(val);
-                  setActiveScenario("custom");
-                  sendSandboxTelemetry(simTemp, simHumidity, simGas, val, simFire);
-                }}
-              />
-              <div className="slider-limits">
-                <span>400 ppm</span>
-                <span style={{ color: "var(--accent-amber)" }}>Seuil: 1000 ppm</span>
-                <span>3200 ppm</span>
-              </div>
-            </div>
 
-            {/* Slider 4: Humidity */}
-            <div className="slider-group">
-              <div className="slider-header">
-                <div className="slider-title">
-                  <Activity size={14} color="var(--accent-blue)" />
-                  <span>Humidité Relative</span>
-                </div>
-                <div className="slider-value-pill" style={{ color: "var(--accent-blue)" }}>
-                  {simHumidity.toFixed(0)} %
-                </div>
-              </div>
-              <input
-                type="range"
-                min="10"
-                max="95"
-                step="1"
-                value={simHumidity}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value);
-                  setSimHumidity(val);
-                  setActiveScenario("custom");
-                  sendSandboxTelemetry(simTemp, val, simGas, simEco2, simFire);
+              {/* PIR Living Room Trigger */}
+              <button
+                onClick={() => {
+                  setMotionSalon(!motionSalon);
+                  playAudioFX(motionSalon ? "pneumatic" : "blip");
                 }}
-              />
-              <div className="slider-limits">
-                <span>10 % RH</span>
-                <span>Optimal: 40-60%</span>
-                <span>95 % RH</span>
-              </div>
-            </div>
-          </div>
-
-          {/* OCCUPANCY PIR TOGGLE */}
-          <div
-            className="occupancy-toggle-card"
-            onClick={() => {
-              setMotionSalon(!motionSalon);
-              playTactileSound(motionSalon ? 300 : 600, "sine", 0.05);
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <div
+                className="game-btn-toggle"
                 style={{
-                  width: "32px",
-                  height: "32px",
-                  borderRadius: "8px",
-                  background: motionSalon ? "rgba(245, 158, 11, 0.2)" : "rgba(255, 255, 255, 0.05)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: motionSalon ? "var(--accent-amber)" : "var(--text-muted)"
+                  justifyContent: "space-between",
+                  padding: "10px 14px",
+                  borderColor: motionSalon ? "var(--neon-amber)" : "var(--hud-border-dim)",
+                  background: motionSalon ? "rgba(255, 170, 0, 0.15)" : "#090e18"
                 }}
               >
-                <Lightbulb size={16} />
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <User size={16} color={motionSalon ? "var(--neon-amber)" : "var(--text-dim)"} />
+                  <span>AVATAR JOUEUR DANS LE SALON</span>
+                </div>
+                <span style={{ color: motionSalon ? "var(--neon-amber)" : "var(--text-dim)", fontFamily: "var(--font-mono)", fontWeight: 800 }}>
+                  {motionSalon ? "PRÉSENCE OUI" : "VIDE"}
+                </span>
+              </button>
+            </>
+          ) : (
+            /* MODE: DATASET REPLAYER CONTROLS */
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-dim)" }}>
+                DATASET REPLAYER (62,630 FRAMES)
+              </div>
+
+              {/* Progress counter */}
+              <div style={{ background: "#090e18", padding: "10px", borderRadius: "4px", border: "1px solid var(--hud-border-dim)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", fontFamily: "var(--font-mono)" }}>
+                  <span>FRAME INDEX:</span>
+                  <strong style={{ color: "var(--neon-cyan)" }}>{replayerIndex} / {replayerTotal}</strong>
+                </div>
+                <div style={{ height: "6px", background: "#111828", borderRadius: "2px", overflow: "hidden", marginTop: "6px" }}>
+                  <div
+                    style={{
+                      width: `${(replayerIndex / (replayerTotal || 1)) * 100}%`,
+                      height: "100%",
+                      background: "var(--neon-cyan)",
+                      boxShadow: "0 0 8px var(--neon-cyan)"
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Transport buttons */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "6px" }}>
+                {!replayerRunning || replayerPaused ? (
+                  <button
+                    onClick={() => (replayerPaused ? resumeReplayer() : startReplayer())}
+                    className="game-btn-toggle"
+                    style={{ justifyContent: "center", background: "var(--neon-emerald)", color: "#000" }}
+                  >
+                    <Play size={14} /> PLAY
+                  </button>
+                ) : (
+                  <button
+                    onClick={pauseReplayer}
+                    className="game-btn-toggle"
+                    style={{ justifyContent: "center", background: "var(--neon-amber)", color: "#000" }}
+                  >
+                    <Pause size={14} /> PAUSE
+                  </button>
+                )}
+
+                <button
+                  onClick={stopReplayer}
+                  className="game-btn-toggle"
+                  style={{ justifyContent: "center", background: "var(--neon-rose)", color: "#000" }}
+                >
+                  <Square size={14} /> STOP
+                </button>
+
+                <button
+                  onClick={() => jumpReplayer(0)}
+                  className="game-btn-toggle"
+                  style={{ justifyContent: "center" }}
+                  title="Revenir au début"
+                >
+                  <RotateCcw size={14} /> RESET
+                </button>
+              </div>
+
+              {/* Speed Multiplier */}
+              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <span style={{ fontSize: "11px", fontFamily: "var(--font-mono)" }}>SPEED:</span>
+                {[1, 2, 5, 10].map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => changeSpeed(s)}
+                    className={`game-btn-toggle ${replayerSpeed === s ? "active" : ""}`}
+                    style={{ flex: 1, padding: "4px 8px", fontSize: "11px" }}
+                  >
+                    {s}x
+                  </button>
+                ))}
+              </div>
+
+              {/* Direct Jump to Fire Event */}
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "8px" }}>
+                <div style={{ fontSize: "10px", color: "var(--text-dim)", fontFamily: "var(--font-mono)" }}>
+                  SAUT RAPIDE AUX ÉVÉNEMENTS :
+                </div>
+                <button
+                  onClick={() => jumpReplayer(3170)}
+                  className="game-btn-toggle"
+                  style={{ borderColor: "var(--neon-rose)", color: "var(--neon-rose)", justifyContent: "center" }}
+                >
+                  <FastForward size={14} /> SAUTER À L'INCENDIE (ROW 3170)
+                </button>
+                <button
+                  onClick={() => jumpReplayer(0)}
+                  className="game-btn-toggle"
+                  style={{ borderColor: "var(--neon-emerald)", color: "var(--neon-emerald)", justifyContent: "center" }}
+                >
+                  <FastForward size={14} /> SAUTER À L'ÉTAT CALME (ROW 0)
+                </button>
+              </div>
+            </div>
+          )}
+        </aside>
+
+        {/* ---------------- COLUMN 2: ANIMATED SMART HOUSE GAME ARENA ---------------- */}
+        <main className="game-panel" style={{ padding: "14px", gap: "10px" }}>
+          
+          {/* Mission Objective Bar */}
+          <div className={`game-objective-hud ${isFire ? "hazard" : isGas || isOverheat ? "caution" : "safe"}`}>
+            <div className="objective-content">
+              <div
+                className="objective-icon-glow"
+                style={{
+                  background: isFire ? "rgba(255, 0, 85, 0.25)" : isGas || isOverheat ? "rgba(255, 170, 0, 0.25)" : "rgba(0, 255, 136, 0.25)",
+                  color: isFire ? "var(--neon-rose)" : isGas || isOverheat ? "var(--neon-amber)" : "var(--neon-emerald)"
+                }}
+              >
+                {isFire ? <AlertOctagon size={24} /> : isGas || isOverheat ? <ShieldAlert size={24} /> : <ShieldCheck size={24} />}
               </div>
               <div>
-                <div style={{ fontSize: "12px", fontWeight: 700 }}>Capteur de Présence Salon (PIR)</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>
-                  {motionSalon ? "Mouvement détecté • Éclairage actif" : "Aucun mouvement • Éclairage éteint"}
+                <div className="objective-title">
+                  {decision ? `${decision.status} : ${decision.message}` : "INITIALISATION DU MOTEUR D'INFÉRENCE..."}
                 </div>
-              </div>
-            </div>
-            <div
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: "11px",
-                fontWeight: 700,
-                padding: "4px 8px",
-                borderRadius: "6px",
-                background: motionSalon ? "var(--accent-amber)" : "var(--bg-surface-3)",
-                color: motionSalon ? "#000" : "var(--text-secondary)"
-              }}
-            >
-              {motionSalon ? "ACTIF" : "INACTIF"}
-            </div>
-          </div>
-        </section>
-
-        {/* ---------------- COLUMN 2: 2D ARCHITECTURAL DIGITAL TWIN ---------------- */}
-        <main className="panel-card" style={{ gap: "14px" }}>
-          
-          {/* DECISION SYSTEM HUD BAR */}
-          <div className={`decision-hud-bar ${hudState.class}`}>
-            <div className="decision-hud-content">
-              <div
-                className="decision-icon-badge"
-                style={{
-                  background: isFire ? "rgba(244, 63, 94, 0.2)" : isGas || isOverheat ? "rgba(245, 158, 11, 0.2)" : "rgba(16, 185, 129, 0.2)",
-                  color: hudState.color
-                }}
-              >
-                {isFire ? (
-                  <ShieldAlert size={26} />
-                ) : isGas || isOverheat ? (
-                  <AlertTriangle size={26} />
-                ) : (
-                  <ShieldCheck size={26} />
-                )}
-              </div>
-              <div className="decision-meta">
-                <div className="decision-tag">{hudState.label}</div>
-                <div className="decision-title">
-                  {decision ? `${decision.status} : ${decision.message}` : "Initialisation du moteur de règles..."}
+                <div className="objective-desc">
+                  STATUT GLOBAL IA : {isFire ? "DANGER IMMÉDIAT" : isGas || isOverheat ? "ALERTE MODÉRÉE" : "SURVEILLANCE CONTINUE"}
                 </div>
               </div>
             </div>
 
-            <div className="decision-action-chip">
-              <Zap size={14} color="var(--accent-amber)" />
-              <span>COMMANDE ACTUATEUR :</span>
-              <strong style={{ color: "#fff" }}>{decision?.action || "STANDBY"}</strong>
+            <div className="actuator-directive-chip">
+              <Zap size={14} color="var(--neon-amber)" />
+              <span>COMMANDE :</span>
+              <strong style={{ color: "var(--neon-cyan)" }}>{decision?.action || "STANDBY"}</strong>
             </div>
           </div>
 
-          {/* BLUEPRINT CAD / ARCHITECTURAL DIGITAL TWIN */}
-          <div className="blueprint-frame">
+          {/* 4-ROOM CUTAWAY SMART HOUSE ARENA */}
+          <div className="smart-house-arena">
 
-            {/* ROOM 1: CUISINE (Z-01) */}
+            {/* ROOM 1: CUISINE (SECTOR A - HAZARD ZONE) */}
             <div
-              className={`blueprint-room ${isFire ? "emergency-pulse" : isGas ? "caution-pulse" : ""}`}
+              className="game-room"
               style={{
                 background: isFire
-                  ? "rgba(159, 18, 57, 0.25)"
+                  ? "radial-gradient(circle at 40% 70%, rgba(255, 0, 85, 0.35) 0%, #0d0610 80%)"
                   : isGas
-                  ? "rgba(180, 83, 9, 0.2)"
-                  : "#0e111a"
+                  ? "radial-gradient(circle at 40% 70%, rgba(234, 179, 8, 0.3) 0%, #0d0c06 80%)"
+                  : "#0a0e1a"
               }}
             >
-              <div className="room-header">
-                <div>
-                  <div className="room-code">ZONE 01 // CRITICAL-THERMAL</div>
-                  <div className="room-name">
-                    <Flame size={15} color={isFire ? "var(--accent-rose)" : "var(--text-secondary)"} />
-                    Cuisine Principale
-                  </div>
+              <div className="room-radar-grid" />
+
+              {/* Animated Flames when Fire is detected */}
+              {isFire && (
+                <div className="flame-container">
+                  <div className="flame-tongue flame-main" />
+                  <div className="flame-tongue flame-sub1" />
+                  <div className="flame-tongue flame-sub2" />
                 </div>
-                <div
-                  className="room-badge"
+              )}
+
+              {/* Animated Toxic Gas Fumes when Gas leak is detected */}
+              {isGas && !isFire && (
+                <div className="gas-cloud-container">
+                  <div className="gas-puff gas-puff-1" />
+                  <div className="gas-puff gas-puff-2" />
+                  <div className="gas-puff gas-puff-3" />
+                </div>
+              )}
+
+              <div className="room-game-header">
+                <div className="room-game-title">
+                  <Flame size={15} color={isFire ? "var(--neon-rose)" : "var(--neon-amber)"} />
+                  <span>SECTOR A // CUISINE</span>
+                </div>
+                <span
+                  className="room-status-badge"
                   style={{
-                    background: isFire ? "var(--accent-rose)" : isGas ? "var(--accent-amber)" : "rgba(255,255,255,0.06)",
-                    color: isFire || isGas ? "#000" : "var(--text-secondary)"
+                    background: isFire ? "var(--neon-rose)" : isGas ? "var(--neon-amber)" : "rgba(0, 255, 136, 0.15)",
+                    color: isFire || isGas ? "#000" : "var(--neon-emerald)"
                   }}
                 >
-                  {isFire ? "FEU ACTIF" : isGas ? "GAZ ÉLEVÉ" : "SÉCURISÉ"}
+                  {isFire ? "FEU ACTIF" : isGas ? "GAZ DETECTÉ" : "SÉCURISÉ"}
+                </span>
+              </div>
+
+              {/* Telemetry Chips inside room */}
+              <div className="room-hud-chips">
+                <div className="game-chip">
+                  <div className="game-chip-top">
+                    <span>CAPTEUR MQ-2</span>
+                    <span style={{ color: currentGas > 300 ? "var(--neon-rose)" : "var(--neon-emerald)" }}>●</span>
+                  </div>
+                  <div className="game-chip-val" style={{ color: currentGas > 300 ? "var(--neon-rose)" : "#fff" }}>
+                    {currentGas} <span style={{ fontSize: "10px", fontWeight: 400 }}>ppb</span>
+                  </div>
+                  <div style={{ fontSize: "9px", color: "var(--text-dim)", fontFamily: "var(--font-mono)" }}>
+                    CO2: {currentEco2} ppm
+                  </div>
+                </div>
+
+                <div className="game-chip">
+                  <div className="game-chip-top">
+                    <span>CAPTEUR DHT-22</span>
+                    <span style={{ color: currentTemp > 28 ? "var(--neon-amber)" : "var(--neon-emerald)" }}>●</span>
+                  </div>
+                  <div className="game-chip-val" style={{ color: currentTemp > 50 ? "var(--neon-rose)" : currentTemp > 28 ? "var(--neon-amber)" : "#fff" }}>
+                    {currentTemp.toFixed(1)} <span style={{ fontSize: "10px", fontWeight: 400 }}>°C</span>
+                  </div>
+                  <div style={{ fontSize: "9px", color: "var(--text-dim)", fontFamily: "var(--font-mono)" }}>
+                    Hum: {currentHumidity.toFixed(0)}% RH
+                  </div>
                 </div>
               </div>
 
-              {/* SENSOR TELEMETRY NODES */}
-              <div className="room-sensors-grid">
-                <div className="sensor-chip">
-                  <div className="sensor-node-tag">
-                    <span>NODE MQ-2 (GAS)</span>
-                    <span style={{ color: currentGas > 300 ? "var(--accent-rose)" : "var(--accent-emerald)" }}>●</span>
-                  </div>
-                  <div
-                    className="sensor-main-metric"
-                    style={{ color: currentGas > 300 ? "var(--accent-rose)" : "#fff" }}
-                  >
-                    {currentGas} <span style={{ fontSize: "11px", fontWeight: 400 }}>ppb</span>
-                  </div>
-                  <div className="sensor-sub-metric">eCO2: {currentEco2} ppm</div>
-                </div>
-
-                <div className="sensor-chip">
-                  <div className="sensor-node-tag">
-                    <span>NODE DHT-22 (TEMP)</span>
-                    <span style={{ color: currentTemp > 28 ? "var(--accent-amber)" : "var(--accent-emerald)" }}>●</span>
-                  </div>
-                  <div
-                    className="sensor-main-metric"
-                    style={{ color: currentTemp > 50 ? "var(--accent-rose)" : currentTemp > 28 ? "var(--accent-amber)" : "#fff" }}
-                  >
-                    {currentTemp.toFixed(1)} <span style={{ fontSize: "11px", fontWeight: 400 }}>°C</span>
-                  </div>
-                  <div className="sensor-sub-metric">Hum: {currentHumidity.toFixed(0)}% RH</div>
-                </div>
-              </div>
-
-              {/* ACTUATORS PANEL */}
-              <div className="actuators-deck">
-                <div className="actuator-item">
-                  {isFire || isGas ? <Lock size={15} color="var(--accent-rose)" /> : <Unlock size={15} color="var(--accent-emerald)" />}
+              {/* Physical Actuators Deck */}
+              <div className="room-actuators-strip">
+                <div className="actuator-label-pair">
+                  {isFire || isGas ? <Lock size={14} color="var(--neon-rose)" /> : <Unlock size={14} color="var(--neon-emerald)" />}
                   <span>Vanne Gaz:</span>
                   <span
-                    className="actuator-state"
+                    className="actuator-tag"
                     style={{
-                      background: isFire || isGas ? "rgba(244, 63, 94, 0.2)" : "rgba(16, 185, 129, 0.2)",
-                      color: isFire || isGas ? "var(--accent-rose)" : "var(--accent-emerald)"
+                      background: isFire || isGas ? "rgba(255, 0, 85, 0.2)" : "rgba(0, 255, 136, 0.2)",
+                      color: isFire || isGas ? "var(--neon-rose)" : "var(--neon-emerald)"
                     }}
                   >
-                    {isFire || isGas ? "ISOLÉE (SÉCURITÉ)" : "PASSANTE"}
+                    {isFire || isGas ? "LOCK (COUPÉE)" : "PASSANTE"}
                   </span>
                 </div>
 
-                <div className="actuator-item">
+                <div className="actuator-label-pair">
                   <Fan
                     size={16}
-                    color={isFire || isGas ? "var(--accent-cyan)" : "var(--text-muted)"}
-                    className={isFire || isGas ? "spin-fast" : ""}
+                    color={isFire || isGas ? "var(--neon-cyan)" : "var(--text-dim)"}
+                    className={isFire || isGas ? "spin-gear" : ""}
                   />
-                  <span>Extraction:</span>
+                  <span>Extracteur:</span>
                   <span
-                    className="actuator-state"
+                    className="actuator-tag"
                     style={{
-                      background: isFire || isGas ? "rgba(6, 182, 212, 0.2)" : "rgba(255,255,255,0.06)",
-                      color: isFire || isGas ? "var(--accent-cyan)" : "var(--text-muted)"
+                      background: isFire || isGas ? "rgba(0, 240, 255, 0.25)" : "rgba(255, 255, 255, 0.05)",
+                      color: isFire || isGas ? "var(--neon-cyan)" : "var(--text-dim)"
                     }}
                   >
-                    {isFire || isGas ? "2800 RPM (MAX)" : "STANDBY"}
+                    {isFire || isGas ? "3200 RPM (MAX)" : "OFF"}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* ROOM 2: SALON (Z-02) */}
+            {/* ROOM 2: SALON (SECTOR B - LIVING COMMAND) */}
             <div
-              className="blueprint-room"
+              className="game-room"
               style={{
-                background: isOverheat ? "rgba(245, 158, 11, 0.12)" : "#0e111a"
+                background: motionSalon
+                  ? "radial-gradient(circle at 50% 50%, rgba(255, 170, 0, 0.12) 0%, #0a0e1a 70%)"
+                  : isOverheat
+                  ? "radial-gradient(circle at 50% 50%, rgba(255, 170, 0, 0.15) 0%, #0a0e1a 70%)"
+                  : "#0a0e1a"
               }}
             >
-              <div className="room-header">
-                <div>
-                  <div className="room-code">ZONE 02 // LIVING & CLIMATE</div>
-                  <div className="room-name">
-                    <Activity size={15} color="var(--text-secondary)" />
-                    Salon & Espace de Vie
-                  </div>
+              <div className="room-radar-grid" />
+
+              {/* Air Conditioning Flow Waves when Overheat is on */}
+              {isOverheat && (
+                <div className="air-current-container">
+                  <div className="air-stream-line" />
+                  <div className="air-stream-line" />
+                  <div className="air-stream-line" />
                 </div>
-                <div
-                  className="room-badge"
+              )}
+
+              <div className="room-game-header">
+                <div className="room-game-title">
+                  <Activity size={15} color="var(--neon-cyan)" />
+                  <span>SECTOR B // SALON & VIE</span>
+                </div>
+                <span
+                  className="room-status-badge"
                   style={{
-                    background: motionSalon ? "rgba(245, 158, 11, 0.2)" : "rgba(255,255,255,0.06)",
-                    color: motionSalon ? "var(--accent-amber)" : "var(--text-secondary)"
+                    background: motionSalon ? "rgba(255, 170, 0, 0.2)" : "rgba(255,255,255,0.05)",
+                    color: motionSalon ? "var(--neon-amber)" : "var(--text-dim)"
                   }}
                 >
-                  {motionSalon ? "OCCUPÉ" : "VACANT"}
-                </div>
+                  {motionSalon ? "OCCUPÉ" : "VIDE"}
+                </span>
               </div>
 
-              <div className="room-sensors-grid">
-                <div className="sensor-chip">
-                  <div className="sensor-node-tag">RADAR PIR PIR-01</div>
-                  <div className="sensor-main-metric" style={{ fontSize: "14px" }}>
-                    {motionSalon ? "MOUVEMENT" : "AUCUN"}
+              {/* Animated Avatar Character inside the Living Room */}
+              {motionSalon ? (
+                <div className="avatar-operator" style={{ alignSelf: "center", margin: "auto 0" }}>
+                  <div className="avatar-figure-box">
+                    <User size={14} />
                   </div>
-                  <div className="sensor-sub-metric">Faisceau 120° couverture</div>
-                </div>
-
-                <div className="sensor-chip">
-                  <div className="sensor-node-tag">THERMOSTAT INVERTER</div>
-                  <div className="sensor-main-metric" style={{ fontSize: "14px" }}>
-                    Cible: 22.0 °C
+                  <div>
+                    <div style={{ fontFamily: "var(--font-game)", fontSize: "10px", fontWeight: 800, color: "var(--neon-amber)" }}>
+                      OPERATOR DETECTED
+                    </div>
+                    <div style={{ fontSize: "9px", color: "var(--text-dim)" }}>Éclairage chaud activé</div>
                   </div>
-                  <div className="sensor-sub-metric">Mode Régulation Auto</div>
                 </div>
-              </div>
+              ) : (
+                <div style={{ textAlign: "center", color: "var(--text-dark)", fontSize: "11px", margin: "auto 0" }}>
+                  Sas inoccupé • Radar PIR en veille
+                </div>
+              )}
 
-              <div className="actuators-deck">
-                <div className="actuator-item">
+              <div className="room-actuators-strip">
+                <div className="actuator-label-pair">
                   <Snowflake
-                    size={15}
-                    color={isOverheat ? "var(--accent-cyan)" : "var(--text-muted)"}
-                    className={isOverheat ? "spin-fast" : ""}
+                    size={14}
+                    color={isOverheat ? "var(--neon-cyan)" : "var(--text-dim)"}
+                    className={isOverheat ? "spin-gear" : ""}
                   />
-                  <span>HVAC Clim:</span>
+                  <span>Clim Inverter:</span>
                   <span
-                    className="actuator-state"
+                    className="actuator-tag"
                     style={{
-                      background: isOverheat ? "rgba(6, 182, 212, 0.2)" : "rgba(255,255,255,0.06)",
-                      color: isOverheat ? "var(--accent-cyan)" : "var(--text-muted)"
+                      background: isOverheat ? "rgba(0, 240, 255, 0.2)" : "rgba(255,255,255,0.05)",
+                      color: isOverheat ? "var(--neon-cyan)" : "var(--text-dim)"
                     }}
                   >
-                    {isOverheat ? "ACTIVE (COOLING)" : "ECO"}
+                    {isOverheat ? "REFROIDISSEMENT ACTIF" : "ECO"}
                   </span>
                 </div>
 
-                <div className="actuator-item">
-                  <Lightbulb size={15} color={motionSalon ? "var(--accent-amber)" : "var(--text-muted)"} />
-                  <span>Lumières:</span>
+                <div className="actuator-label-pair">
+                  <Tv size={14} color={motionSalon ? "var(--neon-amber)" : "var(--text-dim)"} />
+                  <span>Éclairage:</span>
                   <span
-                    className="actuator-state"
+                    className="actuator-tag"
                     style={{
-                      background: motionSalon ? "rgba(245, 158, 11, 0.2)" : "rgba(255,255,255,0.06)",
-                      color: motionSalon ? "var(--accent-amber)" : "var(--text-muted)"
+                      background: motionSalon ? "rgba(255, 170, 0, 0.2)" : "rgba(255,255,255,0.05)",
+                      color: motionSalon ? "var(--neon-amber)" : "var(--text-dim)"
                     }}
                   >
-                    {motionSalon ? "ALLUMÉES" : "OFF"}
+                    {motionSalon ? "ON (2700K)" : "OFF"}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* ROOM 3: CHAMBRE (Z-03) */}
-            <div className="blueprint-room">
-              <div className="room-header">
-                <div>
-                  <div className="room-code">ZONE 03 // MASTER QUARTERS</div>
-                  <div className="room-name">Chambre Suite</div>
+            {/* ROOM 3: CHAMBRE (SECTOR C - REST UNIT) */}
+            <div className="game-room">
+              <div className="room-radar-grid" />
+              <div className="room-game-header">
+                <div className="room-game-title">
+                  <span>SECTOR C // CHAMBRE REPOS</span>
                 </div>
-                <div className="room-badge" style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-secondary)" }}>
-                  QUALITÉ AIR A+
+                <span className="room-status-badge" style={{ background: "rgba(0, 255, 136, 0.1)", color: "var(--neon-emerald)" }}>
+                  AIR PUR A+
+                </span>
+              </div>
+
+              <div style={{ background: "#060910", padding: "10px", borderRadius: "4px", margin: "auto 0", border: "1px solid var(--hud-border-dim)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontSize: "11px", color: "var(--text-dim)" }}>Micro-climat:</span>
+                  <strong style={{ fontFamily: "var(--font-mono)", color: "var(--neon-cyan)" }}>
+                    {(currentTemp - 1.2).toFixed(1)} °C
+                  </strong>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "4px", fontSize: "11px" }}>
+                  <span style={{ color: "var(--text-dim)" }}>Stores Blindés:</span>
+                  <strong style={{ color: "var(--neon-emerald)" }}>VERROUILLÉS</strong>
                 </div>
               </div>
 
-              <div className="room-sensors-grid" style={{ margin: "auto 0" }}>
-                <div className="sensor-chip" style={{ gridColumn: "span 2" }}>
-                  <div className="sensor-node-tag">MICRO-CLIMAT INTERNE</div>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div className="sensor-main-metric">
-                      {(currentTemp - 1.2).toFixed(1)} °C
-                    </div>
-                    <div className="sensor-sub-metric" style={{ fontSize: "11px" }}>
-                      Fenêtres : <strong style={{ color: "var(--accent-emerald)" }}>Verrouillées</strong>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="actuators-deck">
-                <span style={{ color: "var(--text-muted)" }}>Stores automatisés :</span>
-                <span className="actuator-state" style={{ background: "rgba(255,255,255,0.06)", color: "var(--text-secondary)" }}>
-                  FERMÉS (NUIT)
+              <div className="room-actuators-strip">
+                <span>Purificateur Nocturne:</span>
+                <span className="actuator-tag" style={{ background: "rgba(0, 255, 136, 0.2)", color: "var(--neon-emerald)" }}>
+                  HEPA ACTIF
                 </span>
               </div>
             </div>
 
-            {/* ROOM 4: ENTRY & EGRESS HUB (Z-04) */}
+            {/* ROOM 4: ENTRY & EVACUATION AIRLOCK (SECTOR D) */}
             <div
-              className={`blueprint-room ${isFire ? "emergency-pulse" : ""}`}
+              className="game-room"
               style={{
-                background: isFire ? "rgba(159, 18, 57, 0.3)" : "#0e111a"
+                background: isFire ? "radial-gradient(circle, rgba(255, 0, 85, 0.25) 0%, #0a0e1a 80%)" : "#0a0e1a"
               }}
             >
-              <div className="room-header">
-                <div>
-                  <div className="room-code">ZONE 04 // ENTRY & EVACUATION</div>
-                  <div className="room-name">Centrale d'Évacuation</div>
+              <div className="room-radar-grid" />
+              <div className="room-game-header">
+                <div className="room-game-title">
+                  <Bell size={15} color={isFire ? "var(--neon-rose)" : "var(--neon-cyan)"} />
+                  <span>SECTOR D // SAS ÉVACUATION</span>
                 </div>
-                <Bell size={16} color={isFire ? "var(--accent-rose)" : "var(--text-muted)"} />
+                {/* Rotating Siren Beacon */}
+                {isFire ? (
+                  <div className="siren-beacon-core">
+                    <div className="siren-sweep-light" />
+                    <Bell size={16} color="var(--neon-rose)" style={{ position: "relative", zIndex: 3 }} />
+                  </div>
+                ) : null}
               </div>
 
               <div
                 style={{
-                  background: isFire ? "rgba(244, 63, 94, 0.25)" : "rgba(255,255,255,0.03)",
-                  border: `1px solid ${isFire ? "var(--accent-rose)" : "var(--border-subtle)"}`,
-                  borderRadius: "8px",
-                  padding: "12px",
+                  background: isFire ? "rgba(255, 0, 85, 0.25)" : "#060910",
+                  border: `1px solid ${isFire ? "var(--neon-rose)" : "var(--hud-border-dim)"}`,
+                  borderRadius: "4px",
+                  padding: "10px",
                   textAlign: "center",
                   margin: "auto 0"
                 }}
               >
-                <div
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: "12px",
-                    fontWeight: 800,
-                    color: isFire ? "var(--accent-rose)" : "var(--accent-emerald)"
-                  }}
-                >
-                  {isFire ? "ALERTE SIRÈNE EN COURS (110dB)" : "SYSTÈME ANTI-INTRUSION ARMÉ"}
+                <div style={{ fontFamily: "var(--font-game)", fontSize: "12px", fontWeight: 800, color: isFire ? "var(--neon-rose)" : "var(--neon-emerald)" }}>
+                  {isFire ? "SIRÈNE INCENDIE 115dB DÉPLOYÉE !" : "SAS ENTRÉE SÉCURISÉ // ARMÉ"}
                 </div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)", marginTop: "2px" }}>
-                  {isFire ? "Évacuation ordonnée vers la sortie nord" : "Sas d'entrée sécurisé"}
+                <div style={{ fontSize: "10px", color: "var(--text-dim)", marginTop: "2px" }}>
+                  {isFire ? "ÉVACUATION : VOIE NORD LIBÉRÉE" : "CONTRÔLE D'ACCÈS INTÉGRAL"}
                 </div>
               </div>
 
-              <div className="actuators-deck">
-                <span>Porte d'évacuation :</span>
+              <div className="room-actuators-strip">
+                <span>Porte d'Évacuation:</span>
                 <span
-                  className="actuator-state"
+                  className="actuator-tag"
                   style={{
-                    background: isFire ? "rgba(6, 182, 212, 0.2)" : "rgba(16, 185, 129, 0.2)",
-                    color: isFire ? "var(--accent-cyan)" : "var(--accent-emerald)"
+                    background: isFire ? "rgba(0, 240, 255, 0.25)" : "rgba(0, 255, 136, 0.2)",
+                    color: isFire ? "var(--neon-cyan)" : "var(--neon-emerald)"
                   }}
                 >
-                  {isFire ? "DÉVERROUILLÉE (URGENCE)" : "SÉCURISÉE"}
+                  {isFire ? "DÉVERROUILLÉE (URGENCE)" : "BOUCLÉE"}
                 </span>
               </div>
             </div>
@@ -926,138 +1101,136 @@ export default function App() {
           </div>
         </main>
 
-        {/* ---------------- COLUMN 3: REALTIME TELEMETRY CHARTS & AUDIT LEDGER ---------------- */}
-        <aside className="panel-card">
-          <div className="panel-header">
-            <div className="panel-header-left">
-              <div className="panel-icon-wrap">
-                <Activity size={18} />
-              </div>
-              <div>
-                <div className="panel-title">Télémétrie & Décisions</div>
-                <div className="panel-desc">Courbes dynamiques & flux d'actions</div>
-              </div>
+        {/* ---------------- COLUMN 3: TELEMETRY RADAR & MISSION DIRECTIVES ---------------- */}
+        <aside className="game-panel">
+          <div className="panel-game-title">
+            <div className="title-wrap">
+              <Activity size={16} color="var(--neon-cyan)" />
+              <span>RADAR & DIRECTIVES</span>
             </div>
-            <span className="brand-version-badge">20 POINTS</span>
+            <button
+              onClick={exportSessionLog}
+              className="game-btn-toggle"
+              style={{ padding: "2px 8px", fontSize: "10px" }}
+              title="Télécharger l'historique complet en JSON"
+            >
+              <Download size={12} /> EXPORT
+            </button>
           </div>
 
-          {/* REALTIME SPARKLINE CHART */}
-          <div className="chart-container-card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", fontWeight: 700 }}>
-              <span style={{ color: "var(--accent-cyan)" }}>● Température (°C)</span>
-              <span style={{ color: "var(--accent-rose)" }}>● Gaz TVOC (ppb)</span>
+          {/* Realtime Cyber Sparkline */}
+          <div style={{ background: "#080c14", border: "1px solid var(--hud-border-dim)", borderRadius: "4px", padding: "10px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", fontFamily: "var(--font-mono)", marginBottom: "4px" }}>
+              <span style={{ color: "var(--neon-cyan)" }}>● TEMP (°C)</span>
+              <span style={{ color: "var(--neon-rose)" }}>● GAZ TVOC (ppb)</span>
             </div>
 
             <div style={{ width: "100%", height: "130px" }}>
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData.length > 0 ? chartData : [{ time: "00:00", temp: 21, gas: 25, eco2: 400 }]}>
+                <AreaChart data={chartData.length > 0 ? chartData : [{ time: "00", temp: 21, gas: 20 }]}>
                   <defs>
-                    <linearGradient id="tempGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--accent-cyan)" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="var(--accent-cyan)" stopOpacity={0.0} />
+                    <linearGradient id="neonCyanGlow" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="var(--neon-cyan)" stopOpacity={0.5} />
+                      <stop offset="95%" stopColor="var(--neon-cyan)" stopOpacity={0} />
                     </linearGradient>
-                    <linearGradient id="gasGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--accent-rose)" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="var(--accent-rose)" stopOpacity={0.0} />
+                    <linearGradient id="neonRoseGlow" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="var(--neon-rose)" stopOpacity={0.5} />
+                      <stop offset="95%" stopColor="var(--neon-rose)" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <XAxis dataKey="time" hide />
-                  <YAxis yAxisId="left" hide domain={["auto", "auto"]} />
-                  <YAxis yAxisId="right" orientation="right" hide domain={["auto", "auto"]} />
+                  <YAxis yAxisId="t" hide domain={["auto", "auto"]} />
+                  <YAxis yAxisId="g" orientation="right" hide domain={["auto", "auto"]} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#0d0f15",
-                      borderColor: "rgba(255,255,255,0.1)",
-                      borderRadius: "8px",
-                      fontSize: "11px",
+                      backgroundColor: "#060910",
+                      borderColor: "var(--neon-cyan)",
+                      borderRadius: "4px",
+                      fontSize: "10px",
                       fontFamily: "var(--font-mono)"
                     }}
                   />
                   <Area
-                    yAxisId="left"
+                    yAxisId="t"
                     type="monotone"
                     dataKey="temp"
-                    stroke="var(--accent-cyan)"
+                    stroke="var(--neon-cyan)"
                     strokeWidth={2}
                     fillOpacity={1}
-                    fill="url(#tempGradient)"
+                    fill="url(#neonCyanGlow)"
                   />
                   <Area
-                    yAxisId="right"
+                    yAxisId="g"
                     type="monotone"
                     dataKey="gas"
-                    stroke="var(--accent-rose)"
+                    stroke="var(--neon-rose)"
                     strokeWidth={2}
                     fillOpacity={1}
-                    fill="url(#gasGradient)"
+                    fill="url(#neonRoseGlow)"
                   />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          {/* SAFETY ENGINE ACTIVE RULES */}
-          <div className="rules-matrix">
-            <div className="section-label" style={{ marginBottom: "2px" }}>
-              <ShieldCheck size={12} />
-              Règles d'inférence en exécution
+          {/* Mission Directives Logic Matrix */}
+          <div className="mission-directive-card">
+            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-dim)", letterSpacing: "0.06em" }}>
+              DIRECTIVES D'INFÉRENCE :
             </div>
 
-            <div className={`rule-row ${isOverheat ? "warning-triggered" : ""}`}>
-              <span>RULE_01 : Temp &gt; 28.0°C</span>
-              <strong style={{ color: isOverheat ? "var(--accent-amber)" : "var(--text-muted)" }}>
-                {isOverheat ? "TRIGGERED (CLIM ON)" : "NOMINAL"}
+            <div className={`directive-row ${isOverheat ? "fired-caution" : ""}`}>
+              <span>RULE_01 : Temp &gt; 28°C</span>
+              <strong style={{ color: isOverheat ? "var(--neon-amber)" : "var(--text-dark)" }}>
+                {isOverheat ? "[TRIGGERED]" : "[STANDBY]"}
               </strong>
             </div>
 
-            <div className={`rule-row ${isGas ? "warning-triggered" : ""}`}>
-              <span>RULE_02 : TVOC &gt; 300 ppb | CO2 &gt; 1k</span>
-              <strong style={{ color: isGas ? "var(--accent-amber)" : "var(--text-muted)" }}>
-                {isGas ? "TRIGGERED (VANNE OFF)" : "NOMINAL"}
+            <div className={`directive-row ${isGas ? "fired-caution" : ""}`}>
+              <span>RULE_02 : TVOC &gt; 300 | CO2 &gt; 1k</span>
+              <strong style={{ color: isGas ? "var(--neon-amber)" : "var(--text-dark)" }}>
+                {isGas ? "[TRIGGERED]" : "[STANDBY]"}
               </strong>
             </div>
 
-            <div className={`rule-row ${isFire ? "triggered" : ""}`}>
+            <div className={`directive-row ${isFire ? "fired-hazard" : ""}`}>
               <span>RULE_03 : Feu==1 | Temp &gt; 50°C</span>
-              <strong style={{ color: isFire ? "var(--accent-rose)" : "var(--text-muted)" }}>
-                {isFire ? "TRIGGERED (ÉVACUATION)" : "NOMINAL"}
+              <strong style={{ color: isFire ? "var(--neon-rose)" : "var(--text-dark)" }}>
+                {isFire ? "[ALERT ACTIVE]" : "[ARMED]"}
               </strong>
             </div>
           </div>
 
-          {/* AUDIT LOG STREAM */}
+          {/* Event Stream Log */}
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <div className="section-label">
-              <Radio size={12} />
-              Journal des Événements Récents
+            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-dim)", letterSpacing: "0.06em" }}>
+              MISSION AUDIT LOG :
             </div>
 
-            <div className="audit-events-stream">
+            <div className="mission-stream">
               {history.length === 0 ? (
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", textAlign: "center", padding: "20px" }}>
-                  En attente de messages de télémétrie...
+                <div style={{ fontSize: "11px", color: "var(--text-dark)", textAlign: "center", padding: "16px" }}>
+                  En attente de paquets de télémétrie...
                 </div>
               ) : (
                 history.map((h, i) => {
                   const isCrit = h.decision.alert_level === "danger";
                   const isWarn = h.decision.alert_level === "warning";
-                  const badgeColor = isCrit ? "var(--accent-rose)" : isWarn ? "var(--accent-amber)" : "var(--accent-emerald)";
+                  const col = isCrit ? "var(--neon-rose)" : isWarn ? "var(--neon-amber)" : "var(--neon-emerald)";
 
                   return (
                     <div
                       key={i}
-                      className="audit-item"
-                      style={{ borderLeftColor: badgeColor }}
+                      className="stream-event-pill"
+                      style={{ borderLeftColor: col }}
                     >
-                      <div className="audit-top">
-                        <span className="audit-title" style={{ color: badgeColor }}>
-                          {h.decision.status}
-                        </span>
-                        <span className="audit-time">
-                          {h.sensor_data.temperature.toFixed(1)}°C • {h.sensor_data.tvoc}ppb
+                      <div className="stream-top-row">
+                        <span style={{ color: col }}>{h.decision.status}</span>
+                        <span style={{ color: "var(--text-dark)", fontSize: "10px" }}>
+                          {h.sensor_data.temperature.toFixed(1)}°C | {h.sensor_data.tvoc}ppb
                         </span>
                       </div>
-                      <div className="audit-action">
+                      <div style={{ color: "var(--text-dim)", fontSize: "10px" }}>
                         Actuateur : <strong style={{ color: "#fff" }}>{h.decision.action}</strong>
                       </div>
                     </div>
