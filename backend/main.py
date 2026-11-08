@@ -6,6 +6,16 @@ import asyncio
 
 app = FastAPI(title="Smart Home IoT Backend")
 
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 # Gestion dyal les connexions WebSocket (Front/Dashboard)
 class ConnectionManager:
     def __init__(self):
