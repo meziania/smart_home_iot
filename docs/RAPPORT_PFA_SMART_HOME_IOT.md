@@ -1,5 +1,5 @@
-# ECOLE MAROCAINE DES SCIENCES DE L'INGENIEUR
-### DÉVELOPPEMENT DIGITAL ET SYSTÈMES D'INFORMATION (5DSI)
+# ÉCOLE MAROCAINE DES SCIENCES DE L'INGÉNIEUR
+### DÉPARTEMENT DÉVELOPPEMENT DIGITAL ET SYSTÈMES D'INFORMATION (5DSI)
 
 ---
 
@@ -7,21 +7,21 @@
 
 <div align="center">
 
-# PROPOSITION DE SUJET
-### Projet de Fin d’Année (PFA)
+# RAPPORT DE PROJET DE FIN D'ANNÉE (PFA)
+### *Dossier de Spécification, Conception et Architecture Logicielle*
 
 <br>
 
 ---
 
-## **Conception et Réalisation d’un Simulateur IoT pour Maison Intelligente**
-### *Surveillance temps réel, moteur de décision automatisé et floorplan interactif 2D*
+## **Conception et Réalisation d'un Simulateur IoT Interactif pour Maison Intelligente**
+### *Maquette virtuelle 2D, système expert d'aide à la décision et analyse prédictive en temps réel*
 
 ---
 
 <br>
 
-**Domaine :** Internet des Objets (IoT) – Simulation Logicielle & Visualisation Temps Réel  
+**Domaine :** Internet des Objets (IoT) — Simulation Logicielle & Aide à la Décision  
 
 <br>
 <br>
@@ -48,103 +48,104 @@
 
 ## Table des Matières
 
-- [Chapitre 1 : Introduction & Cadrage du Projet](#chapitre-1--introduction--cadrage-du-projet)
+- [Chapitre 1 : Introduction et Cadrage du Projet](#chapitre-1--introduction-et-cadrage-du-projet)
   - [1.1 Contexte Général](#11-contexte-général)
   - [1.2 Présentation du Projet](#12-présentation-du-projet)
   - [1.3 Problématique](#13-problématique)
   - [1.4 Objectifs du Projet](#14-objectifs-du-projet)
-- [Chapitre 2 : Analyse, Spécification & Conception](#chapitre-2--analyse-spécification--conception)
+    - [1.4.1 Objectifs Fonctionnels](#141-objectifs-fonctionnels)
+    - [1.4.2 Objectifs Techniques](#142-objectifs-techniques)
+- [Chapitre 2 : Analyse, Spécification et Conception](#chapitre-2--analyse-spécification-et-conception)
   - [2.1 Étude de l'Existant](#21-étude-de-lexistant)
   - [2.2 Besoins Fonctionnels et Non Fonctionnels](#22-besoins-fonctionnels-et-non-fonctionnels)
     - [2.2.1 Besoins Fonctionnels](#221-besoins-fonctionnels)
     - [2.2.2 Besoins Non Fonctionnels](#222-besoins-non-fonctionnels)
-  - [2.3 Conception Détaillée (Diagrammes UML)](#23-conception-détaillée-diagrammes-uml)
+  - [2.3 Conception Détaillée (Diagrammes UML & Activités)](#23-conception-détaillée-diagrammes-uml--activités)
     - [2.3.1 Diagramme des Cas d'Utilisation (Use Case)](#231-diagramme-des-cas-dutilisation-use-case)
     - [2.3.2 Diagramme de Classes](#232-diagramme-de-classes)
     - [2.3.3 Diagrammes de Séquence](#233-diagrammes-de-séquence)
+    - [2.3.4 Diagrammes d'Activités](#234-diagrammes-dactivités)
   - [2.4 Architecture de l'Application](#24-architecture-de-lapplication)
-    - [2.4.1 Architecture Globale du Système](#241-architecture-globale-du-système)
-    - [2.4.2 Composants Backend](#242-composants-backend)
-    - [2.4.3 Composants Frontend](#243-composants-frontend)
-    - [2.4.4 Pipeline de Télémétrie et Flux de Données](#244-pipeline-de-télémétrie-et-flux-de-données)
+    - [2.4.1 Architecture Globale à 3 Couches](#241-architecture-globale-à-3-couches)
+    - [2.4.2 Pipeline de Télémétrie et Flux de Données](#242-pipeline-de-télémétrie-et-flux-de-données)
 
 ---
 
 <div style="page-break-after: always;"></div>
 
-# Chapitre 1 : Introduction & Cadrage du Projet
+# Chapitre 1 : Introduction et Cadrage du Projet
 
 ## 1.1 Contexte Général
 
-L'habitat moderne connaît une transformation technologique majeure sous l'impulsion de l'**Internet des Objets (IoT)**, de l'informatique ubiquitaire et de l'automatisation domotique. Aujourd'hui, les résidences intègrent un nombre exponentiel d'équipements interconnectés : capteurs environnementaux (température, humidité relative), détecteurs de gaz nocifs (Composés Organiques Volatils Totaux - TVOC, dioxyde de carbone équivalent - eCO2, hydrogène moléculaire - H2), capteurs de flamme optiques et radars de détection de présence (PIR).
+L'habitat moderne connaît une mutation technologique profonde sous l'impulsion de l'**Internet des Objets (IoT)**, de l'informatique ubiquitaire et de l'automatisation résidentielle. Aujourd'hui, les bâtiments intègrent un réseau dense d'équipements interconnectés : capteurs environnementaux (température, humidité relative), détecteurs de gaz nocifs (Composés Organiques Volatils Totaux — TVOC, dioxyde de carbone équivalent — $\text{eCO}_2$, hydrogène moléculaire — $\text{H}_2$), détecteurs de fumée et capteurs de présence humaine (PIR).
 
-Dans ce contexte, la **sécurité domestique** et la **gestion thermique prédictive** représentent des défis d'ingénierie critiques :
-1. **Risques d'incendies et d'intoxications chimiques :** Les accidents domestiques liés aux départs de feu ou aux fuites de gaz représentent une cause majeure de sinistres graves. La rapidité d'intervention conditionne directement la préservation des vies humaines et des biens matériels.
-2. **Transition vers les Jumeaux Numériques (Digital Twins) :** Concevoir et tester des règles de sécurité sur une installation physique réelle s'avère particulièrement complexe, onéreux et dangereux (impossibilité de générer un incendie ou une fuite de gaz toxique réelle sans risque matériel). 
-3. **Le rôle incontournable de la simulation logicielle :** La modélisation sous forme de simulateur numérique permet d'émuler fidèlement la télémétrie des capteurs, de reproduire des événements réels issus de jeux de données industriels, et de valider les algorithmes d'automatisation et de pilotage d'actionneurs (vannes d'arrêt, systèmes HVAC, extracteurs d'air, sirènes et sas de sécurité) avant tout déploiement en conditions réelles.
+Dans ce contexte, la **sécurité domestique** et l'**aide à la décision prédictive** soulèvent des enjeux majeurs d'ingénierie :
+
+1. **Prévention des sinistres domestiques :** Les accidents liés aux départs d'incendie ou aux fuites de gaz toxiques et inflammables exigent une détection précoce et une réaction automatisée immédiate afin de protéger les occupants et les biens matériels.
+2. **Limites des tests sur installations physiques :** Concevoir, calibrer et valider des algorithmes de sécurité sur une habitation réelle s'avère complexe, coûteux et risqué (impossibilité de déclencher un incendie réel ou une fuite de gaz en environnement universitaire).
+3. **Apport de la simulation logicielle et des systèmes experts :** Avant tout déploiement matériel réel, le recours à un **simulateur logiciel interactif** (approche de type *moteur de jeu*) permet de modéliser l'environnement d'une maison, d'injecter des scénarios critiques ou de rejouer des séries de mesures réelles, et de tester la fiabilité d'un **système expert** basé sur une base de règles et une base de connaissances.
 
 ---
 
 ## 1.2 Présentation du Projet
 
-Le projet **AURA (Smart Home IoT Digital Twin & Safety Simulator)** est une plateforme logicielle complète conçue pour modéliser, simuler et superviser en temps réel l'état écologique et sécuritaire d'une maison intelligente. 
+Le projet **AURA (Smart Home Interactive Simulator)** consiste en la conception et la réalisation d'une plateforme logicielle complète dédiée à la simulation, la surveillance et l'aide à la décision pour une maison intelligente multizone (*Cuisine, Salon, Chambre, Sas d'entrée*).
 
-Le système repose sur une symbiose entre :
-- **Un cœur de traitement et d'inférence décisionnelle (Backend FastAPI)** : Capable d'ingérer des flux télémétriques continus, d'évaluer dynamiquement des règles d'urgence et de diffuser les états instantanément via des canaux WebSockets bidirectionnels.
-- **Un moteur de rejeu (Replayer Engine)** : Intégré nativement au backend, ce moteur est capable d'itérer sur un dataset réel de plus de **62 600 trames IoT** (contenant des variations réelles de température, d'humidité et d'émissions de gaz lors d'un sinistre), tout en offrant des contrôles fins de navigation temporelle (lecture, pause, accélération de 0.1x à 10x, et téléportation directe vers le départ de feu).
-- **Une interface de contrôle et de visualisation tactile (Frontend React 19 + TypeScript + Vite)** : Inspirée des postes de commande tactiques (HUD Cyber Arcade), offrant un plan 2D interactif (floorplan) doté d'animations dynamiques réactives (flammes vives en cas de feu, volutes de fumée toxique, flux de ventilation forcée, sirène rotative 360°, sas d'évacuation d'urgence) et d'un synthétiseur sonore Web Audio API.
+Contrairement aux systèmes connectés à une infrastructure physique réelle, AURA constitue un **environnement de simulation autonome** structuré autour de trois piliers complémentaires :
+
+- **Un moteur de simulation hybride :** Permettant à l'utilisateur soit de manipuler librement les paramètres physiques de la maison via un *mode Sandbox interactif* (curseurs et scénarios d'incidents), soit d'exécuter un *moteur de rejeu temporel (Replayer)* exploitant un jeu de données réel de plus de **62 630 relevés de capteurs IoT** (`smoke_detection_iot.csv`).
+- **Un système expert d'aide à la décision (Backend FastAPI) :** Chargé d'ingérer les mesures simulées, d'évaluer une base de règles déterministes, de calculer des tendances prédictives d'évolution et de commander automatiquement les équipements de secours virtuels.
+- **Une maquette virtuelle 2D interactive (Frontend React & TypeScript) :** Inspirée des moteurs de simulation visuelle, elle représente le plan architectural de la maison avec des retours visuels animés en temps réel (flammes, nappes de gaz, ventilation mécanique, climatisation, éclairage intelligent) et des alertes sonores synthétisées.
 
 ---
 
 ## 1.3 Problématique
 
-Dans le cadre du développement de systèmes domotiques critiques, les ingénieurs se heurtent à plusieurs verrous technologiques :
-- **Comment évaluer et certifier des algorithmes de détection d'urgence sans dépendre d'infrastructures matérielles coûteuses ou dangereuses ?**
-- **Comment assurer une transition fluide entre la simulation interactive libre (mode bac à sable) et le banc d'essai sur des données réelles issues du monde physique ?**
-- **Comment garantir un temps de réponse déterministe inférieur à 100 millisecondes entre la capture de l'anomalie physique, la prise de décision automatisée et l'activation des mesures conservatoires ?**
-- **Comment restituer la complexité de multiples flux de capteurs sous une forme visuelle et spatiale immédiatement compréhensible par un opérateur ou un occupant ?**
+La conception d'un outil logiciel de simulation domotique orienté sécurité et aide à la décision soulève plusieurs problématiques techniques et méthodologiques :
 
-Le projet répond à ces problématiques en fournissant un environnement de simulation hybride, alliant rigueur de l'inférence temps réel et ergonomie visuelle immersive.
+- **Comment valider et certifier des règles de sécurité domotique** face à des scénarios d'urgence (incendie, fuite de gaz, surchauffe) sans recourir à des dispositifs matériels coûteux ou dangereux ?
+- **Comment coupler un moteur de simulation interactif (type bac à sable) et un rejeu de données historiques réelles** tout en garantissant l'isolation logique des flux pour éviter toute collision de données ?
+- **Comment enrichir la supervision par une dimension d'aide à la décision prédictive**, permettant d'anticiper un dépassement de seuil critique à partir de l'évolution récente des mesures ?
+- **Comment restituer de manière claire et intuitive l'état spatial de la maison** et le déclenchement automatique des actionneurs en temps réel avec une latence inférieure à $50\text{ ms}$ ?
 
 ---
 
 ## 1.4 Objectifs du Projet
 
-Les objectifs assignés à ce projet se structurent autour de plusieurs axes :
+Les objectifs du projet s'articulent autour de deux dimensions principales :
 
-### 1. Objectifs Fonctionnels
-- **Modélisation multi-capteurs :** Prise en charge des grandeurs physiques clés : Température (°C), Humidité (%), TVOC (ppb), eCO2 (ppm), Hydrogène brut (Raw H2), et Présence humaine (PIR).
-- **Moteur d'automatisation réflexif (Rules Engine) :** Définition et exécution automatique de règles de sécurité graduées :
-  - *Règle Climatisation (HVAC) :* Déclenchement automatique lorsque $T > 28^\circ\text{C}$.
-  - *Règle Risque Gaz / Pollution :* Fermeture de l'électrovanne de gaz et activation de l'extraction mécanique d'air (3200 RPM) dès que $\text{TVOC} > 300\text{ ppb}$ ou $\text{eCO2} > 1000\text{ ppm}$.
-  - *Règle Sinistre Incendie :* Déclenchement immédiat de la sirène d'évacuation (115 dB) et déverrouillage de sécurité du sas lorsque $\text{Fire Alarm} = 1$ ou $T > 50^\circ\text{C}$.
-- **Double mode opérationnel :**
-  - *Mode Sandbox :* Manipulation directe par curseurs analogiques et déclenchement de scénarios de stress prédéfinis.
-  - *Mode Replayer :* Lecture séquencée d'un dataset IoT réel de 62 630 lignes avec commandes multimédias (Play / Pause / Vitesse / Saut d'index).
+### 1.4.1 Objectifs Fonctionnels
 
-### 2. Objectifs Techniques & de Performance
-- **Faible latence de bout en bout :** Diffusion des trames télémétriques via **WebSockets** avec un délai d'inférence et d'affichage inférieur à **50 ms**.
-- **Isolation logique des flux :** Garantie qu'en mode Sandbox, les trames du Replayer n'écrasent pas les consignes manuelles de l'opérateur (verrou logique côté client).
-- **Traçabilité et auditabilité :** Historisation des 25 derniers événements critiques avec possibilité d'export du journal d'audit complet au format JSON structuré.
+- **Modélisation spatiale et multi-capteurs :** Représenter une habitation découpée en pièces fonctionnelles intégrant les grandeurs physiques suivantes : Température ($^\circ\text{C}$), Humidité ($\%$), Gaz TVOC ($\text{ppb}$), $\text{eCO}_2$ ($\text{ppm}$), Hydrogène brut ($\text{Raw H}_2$) et Détection de mouvement (PIR).
+- **Implémentation d'un système expert à base de règles :**
+  - *Règle de confort thermique :* Activation automatique de la climatisation virtuelle lorsque $T > 28^\circ\text{C}$.
+  - *Règle d'alerte gaz / pollution :* Fermeture de l'électrovanne d'arrivée de gaz et démarrage de l'extracteur d'air dès que $\text{TVOC} > 300\text{ ppb}$ ou $\text{eCO}_2 > 1000\text{ ppm}$.
+  - *Règle d'urgence incendie :* Déclenchement de la sirène générale et déverrouillage automatique de la porte d'évacuation lorsque $\text{Fire Alarm} = 1$ ou $T > 50^\circ\text{C}$.
+- **Module d'aide à la décision et prédiction :** Calculer la vitesse de variation des grandeurs critiques (gradient thermique $\Delta T / \Delta t$ et gradient de gaz) afin d'afficher une prédiction de risque avant l'atteinte effective du seuil critique.
+- **Pilotage double mode (Sandbox & Replayer) :** Offrir à l'utilisateur une maîtrise complète de la simulation (curseurs manuels, déclenchement d'incidents, lecture/pause, contrôle de vitesse de $1\times$ à $10\times$, et saut direct vers l'événement d'incendie).
+
+### 1.4.2 Objectifs Techniques
+
+- **Communication temps réel bidirectionnelle :** Utiliser le protocole **WebSockets** pour assurer un rafraîchissement instantané de la maquette 2D et des courbes télémétriques ($< 50\text{ ms}$).
+- **Cohérence entre maquette et moteur de règles :** Garantir une synchronisation parfaite entre l'état visuel des équipements dans l'interface et les décisions produites par le serveur.
+- **Traçabilité et audit :** Enregistrer chronologiquement les mesures et décisions avec possibilité d'exportation au format JSON.
 
 ---
 
 <div style="page-break-after: always;"></div>
 
-# Chapitre 2 : Analyse, Spécification & Conception
+# Chapitre 2 : Analyse, Spécification et Conception
 
 ## 2.1 Étude de l'Existant
 
-Avant d'entamer la phase de conception, une étude comparative des outils et approches de supervision IoT a été menée.
+Une analyse comparative des solutions existantes dans le domaine de la simulation IoT et de la domotique a permis de positionner notre approche :
 
-| Solution Existante | Points Forts | Limites & Lacunes |
+| Solution | Avantages | Limites par rapport au besoin |
 |---|---|---|
-| **Home Assistant / openHAB** | - Écosystème domotique très riche<br>- Support de milliers de périphériques physiques | - Conçu pour du matériel réel, inadapté à l'injection de pannes simulées<br>- Pas de rejeu dynamique de séries temporelles volumineuses<br>- Configuration complexe |
-| **Cisco Packet Tracer / Cooja (Contiki)** | - Excellente simulation des couches réseau (Zigbee, 6LoWPAN, MQTT)<br>- Modélisation des pertes de paquets | - Très abstrait au niveau applicatif<br>- Absence totale de visualisation spatiale 2D de la maison<br>- Rigidité d'intégration avec des frameworks web modernes |
-| **Plateformes Cloud (AWS IoT TwinMaker, Azure Digital Twins)** | - Évolutivité industrielle massive<br>- Modélisation 3D avancée | - Coûts d'infrastructure prohibitifs<br>- Forte dépendance propriétaire (Vendor Lock-in)<br>- Nécessite une connexion Internet continue |
-| **Notre Solution : AURA Simulator** | - **Totalement autonome et léger** (FastAPI + React)<br>- **Double mode Sandbox / Replayer CSV réel (62k lignes)**<br>- **Floorplan 2D réactif avec animations de danger en direct**<br>- **Latence ultra-faible via WebSockets locaux** | - Limité pour l'instant à une modélisation résidentielle unizone / multizone sans rendu 3D lourd |
-
-L'étude montre qu'**AURA** comble un vide précis : fournir un outil léger, pédagogique et hautement réactif pour l'évaluation immédiate de règles de sûreté domotique.
+| **Home Assistant / openHAB** | • Écosystème domotique complet.<br>• Compatible avec de nombreux capteurs réels. | • Conçu pour du matériel réel ; inadapté à la simulation de scénarios de sinistres.<br>• Absence de rejeu natif de datasets CSV. |
+| **Cisco Packet Tracer / Cooja** | • Simulation précise des protocoles réseau (MQTT, Zigbee, Wi-Fi).<br>• Modélisation de la topologie réseau. | • Approche purement réseau, très abstraite.<br>• Aucune représentation visuelle 2D de l'habitat ni de moteur de jeu interactif. |
+| **Plateformes Cloud (Azure / AWS IoT)** | • Haute scalabilité industrielle.<br>• Services analytiques avancés. | • Coût d'infrastructure élevé.<br>• Dépendance au Cloud et latence réseau incompatible avec une démonstration locale autonome. |
+| **Notre Solution : AURA Simulator** | • **100% autonome et léger** (FastAPI + React).<br>• **Maquette 2D interactive** avec animations.<br>• **Couplage Sandbox + Replayer CSV (62k lignes)** + prédiction de tendance. | • Périmètre focalisé sur la simulation logicielle résidentielle (sans interfaçage matériel physique dans cette version). |
 
 ---
 
@@ -152,68 +153,56 @@ L'étude montre qu'**AURA** comble un vide précis : fournir un outil léger, p�
 
 ### 2.2.1 Besoins Fonctionnels
 
-Les exigences fonctionnelles du système sont réparties en quatre sous-systèmes :
+L'application doit permettre à l'**utilisateur** (gestionnaire de sécurité / opérateur de simulation) d'accomplir les fonctionnalités suivantes :
 
-1. **Module d'Acquisition & Ingestion Télémétrique :**
-   - Réceptionner les trames de données capteurs au format JSON standardisé (`utc`, `temperature`, `humidity`, `tvoc`, `eco2`, `raw_h2`, `fire_alarm`, `room`).
-   - Fournir une API REST pour l'injection ponctuelle et un canal WebSocket pour le streaming temps réel.
-2. **Moteur d'Évaluation des Règles (Rules Engine) :**
-   - Évaluer en temps continu les seuils paramétrables de sécurité.
-   - Qualifier l'état général du système selon 4 niveaux : `NORMAL`, `OVERHEAT`, `GAS_LEAK`, `FIRE_EMERGENCY`.
-   - Assigner les actions correctives immédiates (`AUCUNE`, `CLIMATISATION_ON`, `FERMETURE_VANNE + VENTILATION_ON`, `ALARME_ACTIVE + EVACUATION`).
-3. **Moteur de Simulation & Rejeu (Replayer Engine) :**
-   - Charger en mémoire le fichier CSV de télémétrie réelle (`smoke_detection_iot.csv`, 62 630 enregistrements).
-   - Offrir une API de contrôle asynchrone : Démarrage (`/start`), Pause (`/pause`), Reprise (`/resume`), Arrêt (`/stop`), Ajustement de cadence (`/speed`), et Saut indexé (`/jump`).
-4. **Interface Utilisateur & Visualisation Tactique (HUD) :**
-   - Afficher un plan d'étage 2D dynamique spatialisant les pièces (Cuisine, Salon, Couloir, Extérieur).
-   - Déclencher des animations vectorielles contextuelles (flammes réalistes, fumée dense, hélice d'extraction en rotation, faisceau radar PIR, sirène lumineuse stroboscopique).
-   - Générer un retour audio via des oscillateurs synthétisés (Web Audio API).
-   - Tracer des graphiques historiques de tendance (Température et Émissions de Gaz).
-   - Permettre l'exportation des logs d'audit au format JSON.
+1. **Visualiser le plan architectural 2D de la maison :** Consulter en temps réel l'état de chaque pièce (Cuisine, Salon, Chambre, Hall d'entrée) ainsi que l'état des équipements de secours (électrovanne, extracteur, climatiseur, éclairage, sirène, porte d'évacuation).
+2. **Piloter la simulation en mode Sandbox :** Modifier dynamiquement les grandeurs environnementales (température, concentration de gaz TVOC, $\text{eCO}_2$, humidité, présence humaine) via des curseurs ou des boutons de scénarios prédéfinis (*État Normal*, *Surchauffe*, *Fuite de Gaz*, *Incendie Critique*).
+3. **Contrôler le rejeu des données historiques (Replayer CSV) :** Lancer, mettre en pause, réinitialiser, accélérer ($1\times$ à $10\times$) la lecture du dataset réel et effectuer un saut temporel direct vers une séquence critique.
+4. **Consulter les prédictions et les règles actives :** Visualiser l'état d'activation de chaque règle du système expert ainsi que les alertes prédictives anticipant une dérive dangereuse.
+5. **Suivre l'évolution graphique et exporter les journaux :** Observer les courbes temporelles de température et de gaz, et télécharger le journal chronologique des décisions au format JSON.
 
 ### 2.2.2 Besoins Non Fonctionnels
 
-1. **Performance & Latence :** Le délai de traitement d'une trame par le backend et son affichage sur le frontend doit être strictement inférieur à **50 ms** à une cadence de 10 Hz.
-2. **Modularité & Découplage :** L'architecture doit séparer strictement la logique métier (Backend Python/FastAPI) de la couche de présentation (Frontend React/Vite) selon les standards RESTful et WebSockets.
-3. **Robustesse & Tolérance aux pannes :** En cas de déconnexion du flux WebSocket, le frontend doit gérer l'état déconnecté sans bloquer les commandes locales de l'utilisateur.
-4. **Ergonomie & Lisibilité :** Interface conçue selon les principes de design Cyberpunk / Tactical HUD avec typographies techniques (`Orbitron`, `Rajdhani`, `JetBrains Mono`) garantissant une détection visuelle instantanée des alertes critiques.
+- **Réactivité et Temps Réel :** Le temps de latence entre une action de simulation, l'évaluation par le système expert et la mise à jour graphique de l'interface doit être inférieur à $50\text{ ms}$.
+- **Cohérence et Isolation des Données :** Le passage en mode Sandbox doit verrouiller la réception des trames issues du Replayer CSV afin de garantir une cohérence absolue entre les actions de l'utilisateur et l'état affiché.
+- **Ergonomie et Lisibilité Visuelle :** L'interface doit adopter une représentation claire et intuitive (code couleur dynamique : vert pour normal, ambre pour avertissement, rouge clignotant pour urgence critique).
+- **Maintenabilité et Modularité :** Séparation nette entre le moteur de calcul/inférence (Backend Python) et la couche de visualisation (Frontend React/TypeScript).
 
 ---
 
-## 2.3 Conception Détaillée (Diagrammes UML Clairs & Accessibles)
+## 2.3 Conception Détaillée (Diagrammes UML & Activités)
 
 ### 2.3.1 Diagramme des Cas d'Utilisation (Use Case)
 
-Ce diagramme illustre les interactions directes entre l'**Utilisateur**, les **Capteurs de la maison** et les fonctionnalités de sécurité offertes par le système :
+Conformément aux principes de modélisation UML d'un système logiciel de simulation, le système repose sur un acteur humain unique : l'**Utilisateur (Gestionnaire de Sécurité)**. Les capteurs virtuels et le moteur de rejeu constituent des composants internes du simulateur et non des acteurs externes.
+
+<p align="center">
+  <img src="diagrams/useCase.png" alt="Diagramme des cas d'utilisation du simulateur AURA" width="90%">
+</p>
 
 ```mermaid
 flowchart TD
-    %% Acteurs
-    User(["👤 Utilisateur"]):::actorClass
-    Capteur(["📡 Capteurs de la maison"]):::actorClass
+    User(["👤 Utilisateur\n(Gestionnaire de Sécurité)"]):::actorClass
 
-    %% Système
-    subgraph Systeme[" 🏠 Système de Sécurité de la Maison "]
-        UC1(["Surveiller l'état de la maison en direct"])
-        UC2(["Voir le plan 2D des pièces (Cuisine, Salon...)"])
-        UC3(["Tester des scénarios (Chaleur, Fuite de gaz, Feu)"])
-        UC4(["Rejouer un enregistrement d'incident réel"])
-        UC5(["Détecter automatiquement les dangers"])
-        UC6(["Déclencher les équipements de secours"])
-        UC7(["Consulter l'historique des alertes"])
+    subgraph System[" Système AURA — Simulateur IoT & Aide à la Décision "]
+        UC1(["Superviser l'état de la maison\n(Plan 2D & Actionneurs)"])
+        UC2(["Simuler des incidents en mode Sandbox\n(Curseurs & Scénarios)"])
+        UC3(["Piloter le Replayer CSV\n(Play, Pause, Vitesse, Saut)"])
+        UC4(["Consulter les prédictions\net courbes télémétriques"])
+        UC5(["Exporter le journal d'audit (JSON)"])
+        UC6(["Évaluer les règles\n(Système Expert)"])
+        UC7(["Déclencher les équipements\nde secours virtuels"])
     end
 
-    %% Liens Utilisateur
     User --> UC1
     User --> UC2
     User --> UC3
     User --> UC4
-    User --> UC7
+    User --> UC5
 
-    %% Liens Capteurs & Détection
-    Capteur --> UC5
-    UC5 -.->|active automatiquement| UC6
-    UC5 -.->|affiche l'alerte sur| UC1
+    UC2 -.->|«include»| UC6
+    UC3 -.->|«include»| UC6
+    UC6 -.->|«include»| UC7
 
     classDef actorClass fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,font-weight:bold;
 ```
@@ -222,202 +211,287 @@ flowchart TD
 
 ### 2.3.2 Diagramme de Classes
 
-Ce diagramme modélise les entités métier principales du projet de manière claire et compréhensible (la maison, les pièces, les mesures de capteurs, les alertes et les équipements de secours) :
+Le diagramme de classes ci-dessous modélise la structure de la simulation : la maison virtuelle composée de pièces, les capteurs simulés générant des mesures temporelles, ainsi que le système expert qui analyse ces mesures pour produire des décisions et piloter les équipements de secours.
+
+<p align="center">
+  <img src="diagrams/classe.png" alt="Diagramme de classes de l'application de simulation" width="75%">
+</p>
 
 ```mermaid
 classDiagram
     class Maison {
         +String nom
         +String statutGlobal
+        +calculerStatutGlobal() String
     }
 
     class Piece {
         +String nom
         +String etatActuel
+        +mettreAJourEtat(etat: String) void
+    }
+
+    class SimulateurHistorique {
+        +String fichierCSV
+        +int indexCourant
+        +float vitesse
+        +bool enCours
+        +demarrerLecture() void
+        +mettreEnPause() void
+        +sauterVersIndex(idx: int) void
     }
 
     class MesureCapteur {
-        +Float temperature
-        +Float niveauFumee
-        +Float niveauGaz
-        +Boolean presenceDetectee
-        +DateTime dateHeure
+        +int timestamp
+        +float temperature
+        +float humidite
+        +float tvoc
+        +float eco2
+        +int fireAlarm
+        +validerDonnees() bool
     }
 
-    class CerveauDecision {
-        +analyserMesures(MesureCapteur)
-        +detecterDanger()
+    class SystemeExpert {
+        +float seuilTemp = 28.0
+        +float seuilGaz = 300.0
+        +float seuilFeu = 50.0
+        +analyserMesure(m: MesureCapteur) Decision
+        +predireTendance(hist: List) String
     }
 
-    class Alerte {
-        +String typeDanger
-        +String niveauGravite
+    class Decision {
+        +String statut
+        +String niveauAlerte
+        +String actionCible
         +String message
+        +String prediction
     }
 
     class EquipementSecours {
         +String nom
         +String type
-        +Boolean estActive
-        +activer()
-        +desactiver()
+        +bool estActive
+        +activer() void
+        +desactiver() void
     }
 
-    class SimulateurHistorique {
-        +String fichierDonnees
-        +demarrerLecture()
-        +mettreEnPause()
-        +simulerDepartFeu()
-    }
-
-    Maison "1" *-- "many" Piece : contient
-    Piece "1" o-- "many" MesureCapteur : enregistre
-    CerveauDecision ..> MesureCapteur : analyse
-    CerveauDecision --> Alerte : génère
-    Alerte ..> EquipementSecours : déclenche
-    SimulateurHistorique ..> MesureCapteur : fournit les données
+    Maison "1" *-- "1..*" Piece : contient
+    Piece "1" o-- "0..*" MesureCapteur : enregistre
+    Piece "1" -- "1..*" EquipementSecours : équipe
+    SimulateurHistorique ..> MesureCapteur : génère
+    MesureCapteur <.. SystemeExpert : analyse
+    SystemeExpert --> Decision : produit
+    Decision --> EquipementSecours : commande
 ```
 
 ---
 
 ### 2.3.3 Diagrammes de Séquence
 
-#### Scénario 1 : Détection d'un Danger et Réaction Automatique
+#### Scénario 1 : Simulation interactive d'un incident en mode Sandbox
+Ce diagramme illustre l'injection manuelle d'une anomalie (fuite de gaz) par l'utilisateur et la réponse automatisée du système expert.
 
-Ce diagramme illustre le fonctionnement automatique du système : un capteur relève une anomalie, le système central identifie le danger et déclenche instantanément les équipements de sécurité tout en alertant l'utilisateur sur son écran.
+<p align="center">
+  <img src="diagrams/sequence_1.png" alt="Diagramme de séquence : simulation d'incident en mode Sandbox" width="90%">
+</p>
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Capteur as 📡 Capteur (Cuisine)
-    participant Serveur as 🧠 Système Central
-    participant Secours as 🚨 Équipement de Secours
-    participant Ecran as 📱 Écran de Contrôle (Utilisateur)
+    actor User as 👤 Utilisateur (Gestionnaire)
+    participant UI as 🖥️ Interface 2D (React)
+    participant Server as ⚡ Serveur FastAPI
+    participant Expert as 🧠 Système Expert
 
-    Capteur->>Serveur: Envoi des mesures (Fumée élevée, Température > 50°C)
-    activate Serveur
-    Serveur->>Serveur: Analyse : DANGER CRITIQUE (Incendie détecté)
-    
-    Serveur->>Secours: Activer la sirène + Ventilation d'urgence
-    activate Secours
-    Secours-->>Serveur: Équipements activés
-    deactivate Secours
+    User->>UI: 1 Déclenche scénario (ex: Fuite de Gaz)
+    activate UI
+    UI->>Server: 2 POST /api/telemetry (JSON)
+    activate Server
+    Server->>Expert: 3 analyserMesure() + predireTendance()
+    activate Expert
+    Expert-->>Server: 4 Decision (GAS_LEAK, Vanne OFF, Alerte)
+    deactivate Expert
+    Server-->>UI: 5 Diffusion WebSocket (Broadcast)
+    deactivate Server
+    UI->>UI: 6 Anime nuage gaz, ferme vanne & active extracteur
+    UI-->>User: 7 Restitution visuelle 2D & alerte sonore
+    deactivate UI
+```
 
-    Serveur->>Ecran: Alerte transmise instantanément
-    deactivate Serveur
+#### Scénario 2 : Rejeu temporel CSV et saut direct vers un départ d'incendie
+Ce diagramme décrit la commande de téléportation temporelle vers la ligne critique du jeu de données et le traitement en boucle par le moteur de rejeu.
 
-    activate Ecran
-    Ecran->>Ecran: Afficher les flammes sur le plan 2D de la cuisine
-    Ecran->>Ecran: Déclencher le signal sonore d'évacuation
-    Ecran->>Ecran: Enregistrer l'incident dans l'historique
-    deactivate Ecran
+<p align="center">
+  <img src="diagrams/sequence_2.png" alt="Diagramme de séquence : rejeu CSV et saut vers l'incendie" width="90%">
+</p>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as 👤 Utilisateur (Gestionnaire)
+    participant UI as 🖥️ Interface 2D (React)
+    participant Server as ⚡ Serveur FastAPI
+    participant Replayer as ⏱️ Simulateur Historique
+    participant Expert as 🧠 Système Expert
+
+    User->>UI: 1 Clic sur "Sauter à l'Incendie (Row 3170)"
+    activate UI
+    UI->>Server: 2 POST /api/replayer/jump?index=3170
+    activate Server
+    Server->>Replayer: 3 sauterVersIndex(3170)
+    activate Replayer
+    Replayer-->>Server: 4 Index mis à jour
+    deactivate Replayer
+    Server-->>UI: 5 200 OK
+    deactivate Server
+
+    loop Lecture continue du Dataset CSV
+        activate Replayer
+        Replayer->>Replayer: 6 Lit la ligne courante (Temp, TVOC, Fire=1)
+        Replayer->>Expert: 7 analyserMesure(mesure)
+        activate Expert
+        Expert-->>Replayer: 8 Decision (FIRE_EMERGENCY, Sirène ON)
+        deactivate Expert
+        Replayer-->>UI: 9 Diffusion WebSocket (Mesure + Décision)
+        deactivate Replayer
+        UI->>UI: 10 Active flammes 2D, sirène & déverrouille sas
+        UI-->>User: 11 Alerte critique visuelle & sonore
+    end
+    deactivate UI
 ```
 
 ---
 
-#### Scénario 2 : Test d'un Scénario par l'Utilisateur (Simulation)
+### 2.3.4 Diagrammes d'Activités
 
-Ce diagramme montre comment un utilisateur peut tester la robustesse de l'installation en déclenchant manuellement un scénario simulé (ex: simulation d'une fuite de gaz).
+#### Activité 1 : Processus d'inférence et de décision du Système Expert
+Formalise le raisonnement logique et la hiérarchie de règles appliqués à chaque trame reçue :
+
+<p align="center">
+  <img src="diagrams/activites_1.png" alt="Diagramme d'activités : processus d'évaluation du Système Expert" width="90%">
+</p>
 
 ```mermaid
-sequenceDiagram
-    autonumber
-    actor User as 👤 Utilisateur
-    participant Ecran as 📱 Écran de Contrôle
-    participant Simulateur as ⚙️ Moteur de Simulation
-    participant Plan as 🏠 Plan 2D Interactif
-
-    User->>Ecran: Choisir le test : "Simuler une fuite de gaz"
-    activate Ecran
-    Ecran->>Simulateur: Injecter une forte concentration de gaz
+flowchart TD
+    Start([● Début]) --> Ingest["Réception d'une trame télémétrique (JSON)"]
+    Ingest --> Validate["Validation des types et bornes (Pydantic)"]
+    Validate --> CheckValid{"Données valides ?"}
     
-    activate Simulateur
-    Simulateur->>Simulateur: Évaluer le risque : Niveau Attention
-    Simulateur-->>Ecran: Ordre : Couper le gaz et ventiler
-    deactivate Simulateur
+    CheckValid -- Non --> Reject["Rejeter la trame (Erreur 422)"]
+    Reject --> End1([◎ Fin])
 
-    Ecran->>Plan: Afficher le nuage de gaz et activer le ventilateur
-    Ecran->>User: Confirmation visuelle : "Maison sécurisée automatiquement"
-    deactivate Ecran
+    CheckValid -- Oui --> Predict["Calculer le gradient d'évolution (Prédiction)"]
+    
+    Predict --> CheckFire{"Fire Alarm == 1\nOU Temp > 50°C ?"}
+    CheckFire -- Oui --> StFire["Statut = FIRE_EMERGENCY"]
+    StFire --> ActFire["Action = Sirène ON + Déverrouiller Porte + Couper Gaz"]
+
+    CheckFire -- Non --> CheckGas{"TVOC > 300 ppb\nOU eCO2 > 1000 ppm ?"}
+    CheckGas -- Oui --> StGas["Statut = GAS_LEAK"]
+    StGas --> ActGas["Action = Fermer Électrovanne + Extracteur ON"]
+
+    CheckGas -- Non --> CheckHeat{"Temp > 28°C ?"}
+    CheckHeat -- Oui --> StHeat["Statut = OVERHEAT"]
+    StHeat --> ActHeat["Action = Activer Climatisation Salon"]
+
+    CheckHeat -- Non --> StNorm["Statut = NORMAL"]
+    StNorm --> ActNorm["Action = AUCUNE (Surveillance continue)"]
+
+    ActFire --> Merge["Diffuser l'état et la décision via WebSocket"]
+    ActGas --> Merge
+    ActHeat --> Merge
+    ActNorm --> Merge
+
+    Merge --> UpdateUI["Mettre à jour la maquette 2D et le journal d'audit"]
+    UpdateUI --> End2([◎ Fin])
+```
+
+#### Activité 2 : Parcours opérationnel de supervision de l'Utilisateur
+Formalise le flux de navigation et les choix opérationnels offerts à l'opérateur :
+
+<p align="center">
+  <img src="diagrams/activites_2.png" alt="Diagramme d'activités : parcours d'utilisation et choix du mode de simulation" width="85%">
+</p>
+
+```mermaid
+flowchart TD
+    Start([● Début]) --> Open["Ouvrir l'interface web AURA Simulator"]
+    Open --> Connect["Connexion automatique au flux WebSocket"]
+    Connect --> Choose{"Choisir le mode d'opération"}
+
+    %% Branche Sandbox
+    Choose -- Mode Sandbox --> Lock["Activer le verrou anti-collision CSV"]
+    Lock --> Sliders["Ajuster les curseurs (Temp, Gaz, Humidité) ou lancer un scénario"]
+    Sliders --> React2D["Observer la réaction des capteurs et des actionneurs 2D"]
+    React2D --> MoreTest{"Continuer les tests manuels ?"}
+    MoreTest -- Oui --> Sliders
+    MoreTest -- Non --> AuditBranch
+
+    %% Branche Replayer
+    Choose -- Mode Replayer CSV --> Play["Lancer la lecture du dataset historique (Play)"]
+    Play --> Controls["Contrôler la vitesse (1x à 10x) ou sauter vers un événement"]
+    Controls --> Curves["Analyser les courbes télémétriques et les prédictions"]
+    Curves --> MoreReplay{"Continuer la lecture CSV ?"}
+    MoreReplay -- Oui --> Controls
+    MoreReplay -- Non --> AuditBranch
+
+    %% Export Audit
+    AuditBranch{"Exporter le rapport d'audit ?"}
+    AuditBranch -- Oui --> Download["Télécharger l'historique chronologique (JSON)"]
+    Download --> EndSuccess([◎ Fin])
+    AuditBranch -- Non --> EndSuccess
 ```
 
 ---
 
 ## 2.4 Architecture de l'Application
 
-### 2.4.1 Architecture Globale du Système
+### 2.4.1 Architecture Globale à 3 Couches
 
-Pour faciliter la compréhension par le jury, l'architecture globale est organisée en **3 niveaux simples et intuitifs** :
+L'application adopte une **architecture modulaire orientée événements** garantissant le découplage entre la génération de données, le raisonnement du système expert et le rendu graphique :
+
+<p align="center">
+  <img src="diagrams/Architecture.png" alt="Architecture logicielle modulaire de la plateforme AURA" width="95%">
+</p>
 
 ```mermaid
-graph TB
-    subgraph Niveau1[" 1. Collecte & Simulation des Données "]
-        D1["📡 Capteurs Virtuels (Température, Gaz, Fumée)"]
-        D2["🧪 Tests Manuels (Curseurs de test)"]
-        D3["📁 Historique Réel (Fichier de données)"]
+graph LR
+    subgraph Layer1["1. Couche Simulation"]
+        CSV["Dataset Kaggle CSV\n(62 630 relevés)"] --> Replayer["Moteur Replayer\n(Play / Pause / Vitesse)"]
+        Sandbox["Contrôleur Sandbox\n(Curseurs & Incidents)"]
     end
 
-    subgraph Niveau2[" 2. Traitement & Décision Automatique "]
-        T1["🧠 Cerveau du Système (Analyse en direct)"]
-        T2["⚙️ Règles de Sécurité (Seuils d'alerte)"]
-        T3["🚨 Déclenchement Automatique des Secours"]
+    subgraph Layer2["2. Système Expert (Backend FastAPI)"]
+        API["API REST FastAPI &\nValidation Pydantic"]
+        Rules["Base de Règles &\nAnalyse Prédictive"]
+        WS["Gestionnaire WebSocket\n(Diffusion Temps Réel)"]
+        API --> Rules --> WS
     end
 
-    subgraph Niveau3[" 3. Affichage & Contrôle (Pour l'Utilisateur) "]
-        A1["🏠 Plan 2D de la Maison avec animations"]
-        A2["🔔 Alertes Visuelles et Sonores"]
-        A3["📊 Graphiques et Historique des Incidents"]
+    subgraph Layer3["3. Visualisation (Frontend React)"]
+        UI2D["Maquette 2D Interactive\n(Animations SVG/CSS)"]
+        Charts["Courbes Télémétriques &\nIndicateurs Prédictifs"]
+        Audio["Synthèse Audio SFX &\nExport Audit JSON"]
     end
 
-    D1 --> T1
-    D2 --> T1
-    D3 --> T1
+    Replayer -->|HTTP / JSON| API
+    Sandbox -->|HTTP / JSON| API
 
-    T1 --> T2
-    T2 --> T3
-
-    T3 ==>|Transmission instantanée| A1
-    T3 ==>|Transmission instantanée| A2
-    T3 ==>|Transmission instantanée| A3
+    WS ==>|WS < 50 ms| UI2D
+    WS ==>|WS < 50 ms| Charts
+    WS ==>|WS < 50 ms| Audio
 ```
 
 ---
 
-### 2.4.2 Composants Backend
+### 2.4.2 Pipeline de Télémétrie et Flux de Données
 
-Le backend est développé en **Python** autour du micro-framework asynchrone **FastAPI** propulsé par le serveur ASGI **Uvicorn** :
-1. **Moteur d'API REST (`backend/main.py`) :** Expose les routes de pilotage de la télémétrie manuelle et les contrôles du Replayer (`/api/replayer/*`).
-2. **Gestionnaire de WebSockets (`ConnectionManager`) :** Maintient la liste des clients connectés et garantit la diffusion non bloquante (*broadcast*) des trames d'état.
-3. **Moteur de Rejeu Asynchrone (`ReplayerEngine`) :**
-   - Charge en mémoire vive l'intégralité du dataset Kaggle via la bibliothèque **Pandas**.
-   - Exécute une coroutine asynchrone `_loop()` régulée par `asyncio.sleep(delay)`, où le délai s'ajuste dynamiquement selon le multiplicateur de vitesse choisi ($delay = 1.0 / \text{speed}$).
-4. **Moteur de Règles Déterministes (`evaluate_rules`) :** Applique une logique d'inférence hiérarchisée :
-   - *Priorité 1 :* Détection de flamme (`fire_alarm == 1`) ou température critique ($T > 50^\circ\text{C}$).
-   - *Priorité 2 :* Fuite de gaz ($\text{TVOC} > 300\text{ ppb}$ ou $\text{eCO2} > 1000\text{ ppm}$).
-   - *Priorité 3 :* Surchauffe thermique ambiante ($T > 28^\circ\text{C}$).
+Le traitement d'une trame télémétrique suit un pipeline déterministe en 5 étapes garantissant l'intégrité des données et la rapidité d'exécution :
 
----
+$$\text{Source (CSV / Sandbox)} \xrightarrow[\text{POST / JSON}]{\text{Ingestion}} \text{Validation Pydantic} \xrightarrow{\text{Système Expert}} \text{Règles \& Prédiction} \xrightarrow{\text{Broadcast}} \text{WebSocket Push} \xrightarrow{\text{< 50 ms}} \text{Maquette 2D}$$
 
-### 2.4.3 Composants Frontend
-
-Le frontend a été développé avec **React 19**, **TypeScript** et bundlé par **Vite 8** pour des performances de rendu maximales :
-1. **Floorplan 2D Interactif :** Composant vectoriel spatialisé représentant le plan de masse de la maison. Il réagit en temps réel en appliquant des classes CSS conditionnelles déclenchant des animations complexes (flammes de particules en CSS keyframes, nappes de gaz toxique semi-transparentes, rotation de l'hélice du ventilateur, gyrophare d'urgence).
-2. **Deck de Contrôle Arcade / Sandbox :** Panneau de commande ergonomique permettant à l'opérateur d'injecter manuellement des grandeurs physiques (curseurs de température, gaz, humidité) et de basculer instantanément d'un scénario à l'autre (*Conditions Normales*, *Surchauffe*, *Fuite Toxique*, *Incendie Majeur*).
-3. **Verrou Logique Anti-Collision :** En mode Sandbox, un filtre applicatif basé sur des références React (`modeRef`) ignore les trames issues du replayer CSV pour préserver l'intégrité des manipulations manuelles de l'opérateur.
-4. **Moteur Audio Synthétisé (Web Audio API) :** Génère dynamiquement des alertes sonores (ondes en dents de scie *sawtooth* à 880 Hz) sans nécessiter de fichiers audio externes, garantissant un fonctionnement 100% hors-ligne.
-5. **Composant de Visualisation Temporelle (Recharts) :** Courbes graphiques de surface (*AreaChart*) affichant en temps réel l'évolution conjointe de la température et de la pollution gazeuse.
-6. **Journal d'Audit & Exportateur de Données :** Tableau d'événements horodatés avec statut et niveau d'alerte, intégrant une fonction de sérialisation et téléchargement direct en fichier JSON.
-
----
-
-### 2.4.4 Pipeline de Télémétrie et Flux de Données
-
-Le flux d'information suit un pipeline strict en 5 étapes garantissant l'intégrité et la traçabilité des données :
-
-$$\text{Source de Données} \xrightarrow[\text{POST / CSV}]{\text{Ingestion}} \text{Validation Pydantic} \xrightarrow{\text{Inférence}} \text{Rules Engine} \xrightarrow{\text{Packaging}} \text{WebSocket Push} \xrightarrow{\text{Rendu < 50ms}} \text{IHM HUD 2D}$$
-
-1. **Ingestion :** La trame brute issue d'un capteur ou du Replayer est instanciée sous la forme d'un modèle typé `SensorTelemetry`.
-2. **Validation :** Contrôle rigoureux des types et des plages numériques par **Pydantic**.
-3. **Inférence & Décision :** La fonction `evaluate_rules` calcule instantanément le niveau de risque et l'actionneur cible.
-4. **Diffusion WebSocket :** Le payload unifié (données capteurs + décision + métadonnées de lecture) est sérialisé en JSON et diffusé aux clients connectés.
-5. **Actuation & Rendu :** Le client React désérialise le message, met à jour les états des actionneurs virtuels, anime le plan 2D, émet un signal sonore si nécessaire et actualise les courbes télémétriques.
+1. **Ingestion :** Réception des grandeurs simulées sous forme d'objet typé `SensorTelemetry`.
+2. **Validation :** Vérification stricte des types numériques et des bornes physiques par **Pydantic**.
+3. **Inférence et Prédiction :** Évaluation de la base de règles pour déterminer l'action corrective immédiate et calcul du gradient d'évolution pour l'aide à la décision prédictive.
+4. **Diffusion WebSocket :** Sérialisation de la décision et envoi instantané vers l'interface cliente sans rechargement de page.
+5. **Restitution Interactive :** Mise à jour visuelle du plan architectural 2D, activation des animations des actionneurs virtuels et actualisation des graphiques.

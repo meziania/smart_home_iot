@@ -1,0 +1,305 @@
+\documentclass[12pt,a4paper]{report}
+
+% --- Encodage et Langue ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+
+% --- Mise en page, Images et Couleurs ---
+\usepackage[top=2.2cm, bottom=2.2cm, left=2cm, right=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{xcolor}
+\definecolor{emsiblue}{RGB}{15, 45, 95}
+\definecolor{accentblue}{RGB}{37, 99, 235}
+\definecolor{lightgraybg}{RGB}{245, 247, 250}
+
+% --- Chemins des images ---
+\graphicspath{{diagrams/}{./}}
+
+% --- Tableaux, Mathématiques et Liens ---
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[colorlinks=true, linkcolor=emsiblue, urlcolor=accentblue]{hyperref}
+
+% --- Style des Chapitres et Sections ---
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{emsiblue}}
+  {\chaptertitlename\ \thechapter}{15pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-20pt}{25pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{emsiblue}}
+  {\thesection}{1em}{}
+
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{accentblue}}
+  {\thesubsection}{1em}{}
+
+% --- En-tête et Pied de page ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{PFA 5DSI — Simulateur IoT \& Système Expert Domotique}}
+\fancyhead[R]{\small\textcolor{gray}{EMSI 2026--2027}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+% =========================================================================
+% PAGE DE GARDE
+% =========================================================================
+\begin{titlepage}
+    \centering
+    {\Large \bfseries ÉCOLE MAROCAINE DES SCIENCES DE L'INGÉNIEUR \par}
+    \vspace{0.2cm}
+    {\large \textcolor{accentblue}{\bfseries Département Développement Digital et Systèmes d'Information (5DSI)} \par}
+    
+    \vspace{1.5cm}
+    \rule{\linewidth}{1.5pt} \\[0.4cm]
+    {\large \bfseries RAPPORT DE PROJET DE FIN D'ANNÉE (PFA) \par}
+    {\normalsize \textit{Dossier de Spécification, Conception et Architecture Logicielle} \par}
+    \rule{\linewidth}{1.5pt}
+
+    \vspace{2cm}
+    \begin{center}
+        \colorbox{lightgraybg}{
+            \parbox{0.92\textwidth}{
+                \centering
+                \vspace{0.6cm}
+                {\LARGE \bfseries \textcolor{emsiblue}{Conception et Réalisation d'un Simulateur IoT Interactif pour Maison Intelligente} \par}
+                \vspace{0.4cm}
+                {\large \textit{Maquette virtuelle 2D, système expert d'aide à la décision et analyse prédictive en temps réel} \par}
+                \vspace{0.6cm}
+            }
+        }
+    \end{center}
+
+    \vspace{1.5cm}
+    {\large \textbf{Domaine :} Internet des Objets (IoT) -- Simulation Logicielle \& Aide à la Décision \par}
+
+    \vfill
+    \begin{tabularx}{\textwidth}{X r}
+        \textbf{Réalisé par :} & \textbf{Année universitaire :} \\
+        $\bullet$ Elyasse EL HATTAB ELIBRAHIMI & 2026 -- 2027 \\
+        $\bullet$ Abderrahmane MEZIANI & \\
+    \end{tabularx}
+    \vspace{1cm}
+\end{titlepage}
+
+% =========================================================================
+% TABLE DES MATIÈRES
+% =========================================================================
+\tableofcontents
+\newpage
+
+% =========================================================================
+% CHAPITRE 1 : INTRODUCTION & CADRAGE DU PROJET
+% =========================================================================
+\chapter{Introduction et Cadrage du Projet}
+
+\section{Contexte Général}
+L'habitat moderne connaît une mutation technologique profonde sous l'impulsion de l'\textbf{Internet des Objets (IoT)}, de l'informatique ubiquitaire et de l'automatisation résidentielle. Aujourd'hui, les bâtiments intègrent un réseau dense d'équipements interconnectés : capteurs environnementaux (température, humidité relative), détecteurs de gaz nocifs (Composés Organiques Volatils Totaux -- TVOC, dioxyde de carbone équivalent -- $\text{eCO}_2$, hydrogène moléculaire -- $\text{H}_2$), détecteurs de fumée et capteurs de présence humaine (PIR).
+
+Dans ce contexte, la \textbf{sécurité domestique} et l'\textbf{aide à la décision prédictive} soulèvent des enjeux majeurs d'ingénierie :
+\begin{enumerate}
+    \item \textbf{Prévention des sinistres domestiques :} Les accidents liés aux départs d'incendie ou aux fuites de gaz toxiques et inflammables exigent une détection précoce et une réaction automatisée immédiate afin de protéger les occupants et les biens matériels.
+    \item \textbf{Limites des tests sur installations physiques :} Concevoir, calibrer et valider des algorithmes de sécurité sur une habitation réelle s'avère complexe, coûteux et risqué (impossibilité de déclencher un incendie réel ou une fuite de gaz en environnement universitaire).
+    \item \textbf{Apport de la simulation logicielle et des systèmes experts :} Avant tout déploiement matériel réel, le recours à un \textbf{simulateur logiciel interactif} (approche de type \textit{moteur de jeu}) permet de modéliser l'environnement d'une maison, d'injecter des scénarios critiques ou de rejouer des séries de mesures réelles, et de tester la fiabilité d'un \textbf{système expert} basé sur une base de règles et une base de connaissances.
+\end{enumerate}
+
+\section{Présentation du Projet}
+Le projet \textbf{AURA (Smart Home Interactive Simulator)} consiste en la conception et la réalisation d'une plateforme logicielle complète dédiée à la simulation, la surveillance et l'aide à la décision pour une maison intelligente multizone (Cuisine, Salon, Chambre, Sas d'entrée).
+
+Contrairement aux systèmes connectés à une infrastructure physique réelle, AURA constitue un \textbf{environnement de simulation autonome} structuré autour de trois piliers complémentaires :
+\begin{itemize}
+    \item \textbf{Un moteur de simulation hybride :} Permettant à l'utilisateur soit de manipuler librement les paramètres physiques de la maison via un \textit{mode Sandbox interactif} (curseurs et scénarios d'incidents), soit d'exécuter un \textit{moteur de rejeu temporel (Replayer)} exploitant un jeu de données réel de plus de \textbf{62\,630 relevés de capteurs IoT} (\texttt{smoke\_detection\_iot.csv}).
+    \item \textbf{Un système expert d'aide à la décision (Backend FastAPI) :} Chargé d'ingérer les mesures simulées, d'évaluer une base de règles déterministes, de calculer des tendances prédictives d'évolution et de commander automatiquement les équipements de secours virtuels.
+    \item \textbf{Une maquette virtuelle 2D interactive (Frontend React \& TypeScript) :} Inspirée des moteurs de simulation visuelle, elle représente le plan architectural de la maison avec des retours visuels animés en temps réel (flammes, nappes de gaz, ventilation mécanique, climatisation, éclairage intelligent) et des alertes sonores synthétisées.
+\end{itemize}
+
+\section{Problématique}
+La conception d'un outil logiciel de simulation domotique orienté sécurité et aide à la décision soulève plusieurs problématiques techniques et méthodologiques :
+\begin{itemize}
+    \item \textbf{Comment valider et certifier des règles de sécurité domotique} face à des scénarios d'urgence (incendie, fuite de gaz, surchauffe) sans recourir à des dispositifs matériels coûteux ou dangereux ?
+    \item \textbf{Comment coupler un moteur de simulation interactif (type bac à sable) et un rejeu de données historiques réelles} tout en garantissant l'isolation logique des flux pour éviter toute collision de données ?
+    \item \textbf{Comment enrichir la supervision par une dimension d'aide à la décision prédictive}, permettant d'anticiper un dépassement de seuil critique à partir de l'évolution récente des mesures ?
+    \item \textbf{Comment restituer de manière claire et intuitive l'état spatial de la maison} et le déclenchement automatique des actionneurs en temps réel avec une latence inférieure à $50\text{ ms}$ ?
+\end{itemize}
+
+\section{Objectifs du Projet}
+Les objectifs du projet s'articulent autour de deux dimensions principales :
+
+\subsection{Objectifs Fonctionnels}
+\begin{itemize}
+    \item \textbf{Modélisation spatiale et multi-capteurs :} Représenter une habitation découpée en pièces fonctionnelles intégrant les grandeurs physiques suivantes : Température ($^\circ\text{C}$), Humidité ($\%$), Gaz TVOC ($\text{ppb}$), $\text{eCO}_2$ ($\text{ppm}$), Hydrogène brut ($\text{Raw H}_2$) et Détection de mouvement (PIR).
+    \item \textbf{Implémentation d'un système expert à base de règles :}
+    \begin{itemize}
+        \item \textit{Règle de confort thermique :} Activation automatique de la climatisation virtuelle lorsque $T > 28^\circ\text{C}$.
+        \item \textit{Règle d'alerte gaz / pollution :} Fermeture de l'électrovanne d'arrivée de gaz et démarrage de l'extracteur d'air dès que $\text{TVOC} > 300\text{ ppb}$ ou $\text{eCO}_2 > 1000\text{ ppm}$.
+        \item \textit{Règle d'urgence incendie :} Déclenchement de la sirène générale et déverrouillage automatique de la porte d'évacuation lorsque $\text{Fire Alarm} = 1$ ou $T > 50^\circ\text{C}$.
+    \end{itemize}
+    \item \textbf{Module d'aide à la décision et prédiction :} Calculer la vitesse de variation des grandeurs critiques (gradient thermique $\Delta T / \Delta t$ et gradient de gaz) afin d'afficher une prédiction de risque avant l'atteinte effective du seuil critique.
+    \item \textbf{Pilotage double mode (Sandbox \& Replayer) :} Offrir à l'utilisateur une maîtrise complète de la simulation (curseurs manuels, déclenchement d'incidents, lecture/pause, contrôle de vitesse de $1\times$ à $10\times$, et saut direct vers l'événement d'incendie).
+\end{itemize}
+
+\subsection{Objectifs Techniques}
+\begin{itemize}
+    \item \textbf{Communication temps réel bidirectionnelle :} Utiliser le protocole \textbf{WebSockets} pour assurer un rafraîchissement instantané de la maquette 2D et des courbes télémétriques ($< 50\text{ ms}$).
+    \item \textbf{Cohérence entre maquette et moteur de règles :} Garantir une synchronisation parfaite entre l'état visuel des équipements dans l'interface et les décisions produites par le serveur.
+    \item \textbf{Traçabilité et audit :} Enregistrer chronologiquement les mesures et décisions avec possibilité d'exportation au format JSON.
+\end{itemize}
+
+% =========================================================================
+% CHAPITRE 2 : ANALYSE, SPÉCIFICATION & CONCEPTION
+% =========================================================================
+\chapter{Analyse, Spécification et Conception}
+
+\section{Étude de l'Existant}
+Une analyse comparative des solutions existantes dans le domaine de la simulation IoT et de la domotique a permis de positionner notre approche :
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.5cm} X X}
+\toprule
+\textbf{Solution} & \textbf{Avantages} & \textbf{Limites par rapport au besoin} \\
+\midrule
+Home Assistant / openHAB &
+$\bullet$ Écosystème domotique complet.\newline
+$\bullet$ Compatible avec de nombreux capteurs réels. &
+$\bullet$ Conçu pour du matériel réel ; inadapté à la simulation de scénarios de sinistres.\newline
+$\bullet$ Absence de rejeu natif de datasets CSV. \\
+\midrule
+Cisco Packet Tracer / Cooja &
+$\bullet$ Simulation précise des protocoles réseau (MQTT, Zigbee, Wi-Fi).\newline
+$\bullet$ Modélisation de la topologie réseau. &
+$\bullet$ Approche purement réseau, très abstraite.\newline
+$\bullet$ Aucune représentation visuelle 2D de l'habitat ni de moteur de jeu interactif. \\
+\midrule
+Plateformes Cloud (Azure / AWS IoT) &
+$\bullet$ Haute scalabilité industrielle.\newline
+$\bullet$ Services analytiques avancés. &
+$\bullet$ Coût d'infrastructure élevé.\newline
+$\bullet$ Dépendance au Cloud et latence réseau incompatible avec une démonstration locale autonome. \\
+\midrule
+\textcolor{emsiblue}{Notre Solution : AURA Simulator} &
+$\bullet$ \textbf{100\% autonome et léger} (FastAPI + React).\newline
+$\bullet$ \textbf{Maquette 2D interactive} avec animations.\newline
+$\bullet$ \textbf{Couplage Sandbox + Replayer CSV (62k lignes)} + prédiction de tendance. &
+$\bullet$ Périmètre focalisé sur la simulation logicielle résidentielle (sans interfaçage matériel physique dans cette version). \\
+\bottomrule
+\end{tabularx}
+\caption{Étude comparative des solutions existantes}
+\end{table}
+
+\section{Besoins Fonctionnels et Non Fonctionnels}
+
+\subsection{Besoins Fonctionnels}
+L'application doit permettre à l'\textbf{utilisateur} (gestionnaire de sécurité / opérateur de simulation) d'accomplir les fonctionnalités suivantes :
+\begin{enumerate}
+    \item \textbf{Visualiser le plan architectural 2D de la maison :} Consulter en temps réel l'état de chaque pièce (Cuisine, Salon, Chambre, Hall d'entrée) ainsi que l'état des équipements de secours (électrovanne, extracteur, climatiseur, éclairage, sirène, porte d'évacuation).
+    \item \textbf{Piloter la simulation en mode Sandbox :} Modifier dynamiquement les grandeurs environnementales (température, concentration de gaz TVOC, $\text{eCO}_2$, humidité, présence humaine) via des curseurs ou des boutons de scénarios prédéfinis (\textit{État Normal}, \textit{Surchauffe}, \textit{Fuite de Gaz}, \textit{Incendie Critique}).
+    \item \textbf{Contrôler le rejeu des données historiques (Replayer CSV) :} Lancer, mettre en pause, réinitialiser, accélérer ($1\times$ à $10\times$) la lecture du dataset réel et effectuer un saut temporel direct vers une séquence critique.
+    \item \textbf{Consulter les prédictions et les règles actives :} Visualiser l'état d'activation de chaque règle du système expert ainsi que les alertes prédictives anticipant une dérive dangereuse.
+    \item \textbf{Suivre l'évolution graphique et exporter les journaux :} Observer les courbes temporelles de température et de gaz, et télécharger le journal chronologique des décisions au format JSON.
+\end{enumerate}
+
+\subsection{Besoins Non Fonctionnels}
+\begin{itemize}
+    \item \textbf{Réactivité et Temps Réel :} Le temps de latence entre une action de simulation, l'évaluation par le système expert et la mise à jour graphique de l'interface doit être inférieur à $50\text{ ms}$.
+    \item \textbf{Cohérence et Isolation des Données :} Le passage en mode Sandbox doit verrouiller la réception des trames issues du Replayer CSV afin de garantir une cohérence absolue entre les actions de l'utilisateur et l'état affiché.
+    \item \textbf{Ergonomie et Lisibilité Visuelle :} L'interface doit adopter une représentation claire et intuitive (code couleur dynamique : vert pour normal, ambre pour avertissement, rouge clignotant pour urgence critique).
+    \item \textbf{Maintenabilité et Modularité :} Séparation nette entre le moteur de calcul/inférence (Backend Python) et la couche de visualisation (Frontend React/TypeScript).
+\end{itemize}
+
+\section{Conception Détaillée (Diagrammes UML)}
+
+\subsection{Diagramme des Cas d'Utilisation (Use Case)}
+Conformément aux principes de modélisation UML d'un système logiciel de simulation, le système repose sur un acteur humain unique : l'\textbf{Utilisateur (Gestionnaire de Sécurité)}. Les capteurs virtuels et le moteur de rejeu constituent des composants internes du simulateur et non des acteurs externes.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{useCase.png}
+    \caption{Diagramme des cas d'utilisation du simulateur AURA}
+\end{figure}
+
+\subsection{Diagramme de Classes}
+Le diagramme de classes ci-dessous modélise la structure de la simulation : la maison virtuelle composée de pièces, les capteurs simulés générant des mesures temporelles, ainsi que le système expert qui analyse ces mesures pour produire des décisions et piloter les équipements de secours.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{classe.png}
+    \caption{Diagramme de classes de l'application de simulation}
+\end{figure}
+
+\subsection{Diagrammes de Séquence}
+Afin de détailler la dynamique des échanges entre l'utilisateur, l'interface graphique et le serveur d'inférence, deux scénarios principaux sont modélisés :
+
+\subsubsection{Scénario 1 : Simulation interactive d'un incident en mode Sandbox}
+Ce diagramme illustre l'injection manuelle d'une anomalie (fuite de gaz) par l'utilisateur et la réponse automatisée du système expert.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{sequence.png}
+    \caption{Diagramme de séquence : simulation d'incident en mode Sandbox}
+\end{figure}
+
+\subsubsection{Scénario 2 : Rejeu temporel CSV et saut direct vers un départ d'incendie}
+Ce diagramme décrit la commande de téléportation temporelle vers la ligne critique du jeu de données et le traitement en boucle par le moteur de rejeu.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{sequence_2.png}
+    \caption{Diagramme de séquence : rejeu CSV et saut vers l'incendie}
+\end{figure}
+
+\subsection{Diagrammes d'Activités}
+Les diagrammes d'activités suivants formalisent d'une part le raisonnement logique du système expert, et d'autre part le flux opérationnel de l'utilisateur lors de la supervision.
+
+\subsubsection{Activité 1 : Processus d'inférence et de décision du Système Expert}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth, height=0.72\textheight, keepaspectratio]{activites_1.png}
+    \caption{Diagramme d'activités : processus d'évaluation du Système Expert}
+\end{figure}
+
+\subsubsection{Activité 2 : Parcours opérationnel de supervision de l'Utilisateur}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth, height=0.72\textheight, keepaspectratio]{activites_2.png}
+    \caption{Diagramme d'activités : parcours d'utilisation et choix du mode de simulation}
+\end{figure}
+
+\section{Architecture de l'Application}
+
+\subsection{Architecture Globale à 3 Couches}
+L'application adopte une architecture modulaire orientée événements garantissant le découplage entre la génération de données, le raisonnement du système expert et le rendu graphique :
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{Architecture.png}
+    \caption{Architecture logicielle modulaire de la plateforme AURA}
+\end{figure}
+
+\subsection{Pipeline de Télémétrie et Flux de Données}
+Le traitement d'une trame télémétrique suit un pipeline déterministe en 5 étapes garantissant l'intégrité des données et la rapidité d'exécution :
+
+$$\text{Source (CSV / Sandbox)} \xrightarrow[\text{POST / JSON}]{\text{Ingestion}} \text{Validation Pydantic} \xrightarrow{\text{Système Expert}} \text{Règles \& Prédiction} \xrightarrow{\text{Broadcast}} \text{WebSocket Push} \xrightarrow{\text{< 50 ms}} \text{Maquette 2D}$$
+
+\begin{enumerate}
+    \item \textbf{Ingestion :} Réception des grandeurs simulées sous forme d'objet typé \texttt{SensorTelemetry}.
+    \item \textbf{Validation :} Vérification stricte des types numériques et des bornes physiques par \textbf{Pydantic}.
+    \item \textbf{Inférence et Prédiction :} Évaluation de la base de règles pour déterminer l'action corrective immédiate et calcul du gradient d'évolution pour l'aide à la décision prédictive.
+    \item \textbf{Diffusion WebSocket :} Sérialisation de la décision et envoi instantané vers l'interface cliente sans rechargement de page.
+    \item \textbf{Restitution Interactive :} Mise à jour visuelle du plan architectural 2D, activation des animations des actionneurs virtuels et actualisation des graphiques.
+\end{enumerate}
+
+\end{document}
