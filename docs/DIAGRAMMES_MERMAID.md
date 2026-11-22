@@ -1,4 +1,4 @@
-# 📊 Codes Source des Diagrammes UML & Activités (Mermaid)
+# 📊 Codes Source des Diagrammes UML, Activités & Architecture (Mermaid)
 > **Projet :** Conception et Réalisation d'un Simulateur IoT Interactif pour Maison Intelligente (AURA)  
 > **Auteurs :** Elyasse EL HATTAB ELIBRAHIMI & Abderrahmane MEZIANI  
 > **Établissement :** EMSI — 5DSI (2026–2027)  
@@ -10,16 +10,16 @@
 
 ```mermaid
 flowchart TD
-    User(["👤 Utilisateur\n(Gestionnaire de Sécurité)"]):::actorClass
+    User(["👤 Utilisateur\n(Gestionnaire)"]):::actorClass
 
-    subgraph System[" Système AURA — Simulateur IoT & Aide à la Décision "]
-        UC1(["Superviser l'état de la maison\n(Plan 2D & Actionneurs)"])
-        UC2(["Simuler des incidents en mode Sandbox\n(Curseurs & Scénarios)"])
-        UC3(["Piloter le Replayer CSV\n(Play, Pause, Vitesse, Saut)"])
-        UC4(["Consulter les prédictions\net courbes télémétriques"])
-        UC5(["Exporter le journal d'audit (JSON)"])
-        UC6(["Évaluer les règles\n(Système Expert)"])
-        UC7(["Déclencher les équipements\nde secours virtuels"])
+    subgraph System[" Système AURA — Simulateur de Maison Intelligente "]
+        UC1(["Visualiser le plan 2D\net l'état des pièces"])
+        UC2(["Tester des scénarios d'incidents\n(Mode Manuel)"])
+        UC3(["Rejouer les données réelles\n(Mode Historique)"])
+        UC4(["Consulter la prédiction de risque\n(Intelligence Artificielle)"])
+        UC5(["Consulter l'historique des alertes\net les emails reçus"])
+        UC6(["Analyser les mesures et\névaluer le risque (Règles + IA)"])
+        UC7(["Activer les équipements de secours,\nsauvegarder et alerter par email"])
     end
 
     User --> UC1
@@ -42,236 +42,228 @@ flowchart TD
 ```mermaid
 classDiagram
     class Maison {
-        +String nom
-        +String statutGlobal
-        +calculerStatutGlobal() String
+        +nom : String
+        +etatGlobal : String
+        +evaluerEtatGlobal() : String
     }
 
     class Piece {
-        +String nom
-        +String etatActuel
-        +mettreAJourEtat(etat: String) void
-    }
-
-    class SimulateurHistorique {
-        +String fichierCSV
-        +int indexCourant
-        +float vitesse
-        +bool enCours
-        +demarrerLecture() void
-        +mettreEnPause() void
-        +sauterVersIndex(idx: int) void
+        +nom : String
+        +etatActuel : String
+        +changerEtat(etat : String) : void
     }
 
     class MesureCapteur {
-        +int timestamp
-        +float temperature
-        +float humidite
-        +float tvoc
-        +float eco2
-        +int fireAlarm
-        +validerDonnees() bool
+        +temperature : float
+        +humidite : float
+        +niveauGaz : float
+        +niveauCO2 : float
+        +presenceFumee : bool
     }
 
     class SystemeExpert {
-        +float seuilTemp = 28.0
-        +float seuilGaz = 300.0
-        +float seuilFeu = 50.0
-        +analyserMesure(m: MesureCapteur) Decision
-        +predireTendance(hist: List) String
+        +seuilTemperature : float
+        +seuilGaz : float
+        +seuilIncendie : float
+        +analyserSituation(m : MesureCapteur) : Alerte
     }
 
-    class Decision {
-        +String statut
-        +String niveauAlerte
-        +String actionCible
-        +String message
-        +String prediction
+    class ModelePredictionIA {
+        +nomAlgorithme : String
+        +precision : float
+        +calculerProbabiliteRisque(m : MesureCapteur) : float
+    }
+
+    class Alerte {
+        +dateHeure : DateTime
+        +typeDanger : String
+        +scoreRisqueIA : float
+        +actionDeclenchee : String
+        +message : String
     }
 
     class EquipementSecours {
-        +String nom
-        +String type
-        +bool estActive
-        +activer() void
-        +desactiver() void
+        +nom : String
+        +type : String
+        +estActive : bool
+        +activer() : void
+        +desactiver() : void
+    }
+
+    class ServiceEmail {
+        +destinataire : String
+        +envoyerEmailUrgence(a : Alerte) : void
     }
 
     Maison "1" *-- "1..*" Piece : contient
     Piece "1" o-- "0..*" MesureCapteur : enregistre
-    Piece "1" -- "1..*" EquipementSecours : équipe
-    SimulateurHistorique ..> MesureCapteur : génère
-    MesureCapteur <.. SystemeExpert : analyse
-    SystemeExpert --> Decision : produit
-    Decision --> EquipementSecours : commande
+    Piece "1" -- "1..*" EquipementSecours : possède
+    SystemeExpert ..> MesureCapteur : analyse
+    SystemeExpert --> ModelePredictionIA : consulte
+    SystemeExpert --> Alerte : génère
+    SystemeExpert ..> ServiceEmail : déclenche
+    Alerte --> EquipementSecours : commande
 ```
 
 ---
 
-## 3. Diagramme de Séquence 1 : Simulation en mode Sandbox (Fuite de Gaz)
+## 3. Diagramme de Séquence 1 : Simulation en Mode Manuel (Fuite de Gaz)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as 👤 Utilisateur (Gestionnaire)
-    participant UI as 🖥️ Interface 2D (React)
-    participant Server as ⚡ Serveur FastAPI
-    participant Expert as 🧠 Système Expert
+    actor User as 👤 Utilisateur
+    participant UI as 🖥️ Plan 2D Maison<br/>(Interface)
+    participant Expert as 🧠 Système Expert<br/>& IA (XGBoost)
+    participant DB as 🗄️ Base de Données<br/>(Historique)
+    participant Mail as ✉️ Messagerie<br/>(Email)
 
-    User->>UI: 1 Déclenche scénario (ex: Fuite de Gaz)
+    User->>UI: 1 Déclenche un scénario (ex: Fuite de Gaz)
     activate UI
-    UI->>Server: 2 POST /api/telemetry (JSON)
-    activate Server
-    Server->>Expert: 3 analyserMesure() + predireTendance()
+    UI->>Expert: 2 Envoie les valeurs des capteurs
     activate Expert
-    Expert-->>Server: 4 Decision (GAS_LEAK, Vanne OFF, Alerte)
+    Expert->>Expert: 3 Vérifie les règles + Calcule le risque IA (%)
+    Expert-->>UI: 4 Décision : Danger Gaz + Score IA (98%)
     deactivate Expert
-    Server-->>UI: 5 Diffusion WebSocket (Broadcast)
-    deactivate Server
-    UI->>UI: 6 Anime nuage gaz, ferme vanne & active extracteur
-    UI-->>User: 7 Restitution visuelle 2D & alerte sonore
+    UI->>DB: 5 Enregistre l'alerte dans l'historique
+    UI->>Mail: 6 Envoie un email d'urgence au gestionnaire
+    UI->>UI: 7 Ferme la vanne de gaz et active la ventilation
+    UI-->>User: 8 Affiche l'alerte visuelle et sonore sur le plan 2D
     deactivate UI
 ```
 
 ---
 
-## 4. Diagramme de Séquence 2 : Rejeu CSV & Saut vers l'Incendie (Row 3170)
+## 4. Diagramme de Séquence 2 : Rejeu Historique CSV & Saut vers l'Incendie
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as 👤 Utilisateur (Gestionnaire)
-    participant UI as 🖥️ Interface 2D (React)
-    participant Server as ⚡ Serveur FastAPI
-    participant Replayer as ⏱️ Simulateur Historique
-    participant Expert as 🧠 Système Expert
+    actor User as 👤 Utilisateur
+    participant UI as 🖥️ Plan 2D Maison<br/>(Interface)
+    participant CSV as ⏱️ Lecteur de Données<br/>(Fichier CSV)
+    participant Expert as 🧠 Système Expert<br/>& IA (XGBoost)
 
-    User->>UI: 1 Clic sur "Sauter à l'Incendie (Row 3170)"
+    User->>UI: 1 Clique sur "Aller à l'événement Incendie"
     activate UI
-    UI->>Server: 2 POST /api/replayer/jump?index=3170
-    activate Server
-    Server->>Replayer: 3 sauterVersIndex(3170)
-    activate Replayer
-    Replayer-->>Server: 4 Index mis à jour
-    deactivate Replayer
-    Server-->>UI: 5 200 OK
-    deactivate Server
+    UI->>CSV: 2 Positionne la lecture sur la séquence critique
+    activate CSV
 
-    loop Lecture continue du Dataset CSV
-        activate Replayer
-        Replayer->>Replayer: 6 Lit la ligne courante (Temp, TVOC, Fire=1)
-        Replayer->>Expert: 7 analyserMesure(mesure)
+    loop Lecture continue des relevés
+        CSV->>CSV: 3 Lit les mesures (Température, Gaz, Fumée)
+        CSV->>Expert: 4 Transmet les mesures pour analyse
         activate Expert
-        Expert-->>Replayer: 8 Decision (FIRE_EMERGENCY, Sirène ON)
+        Expert-->>CSV: 5 Retourne l'état d'alerte + Risque IA (%)
         deactivate Expert
-        Replayer-->>UI: 9 Diffusion WebSocket (Mesure + Décision)
-        deactivate Replayer
-        UI->>UI: 10 Active flammes 2D, sirène & déverrouille sas
-        UI-->>User: 11 Alerte critique visuelle & sonore
+        CSV-->>UI: 6 Met à jour l'état de la maison en direct
+        UI->>UI: 7 Déclenche l'alarme, les flammes et évacue
+        UI-->>User: 8 Affiche les courbes et l'alerte incendie
     end
+    deactivate CSV
     deactivate UI
 ```
 
 ---
 
-## 5. Diagramme d'Activités 1 : Processus d'inférence du Système Expert
+## 5. Diagramme d'Activités 1 : Processus du Système Expert & IA
 
 ```mermaid
 flowchart TD
-    Start([● Début]) --> Ingest["Réception d'une trame télémétrique (JSON)"]
-    Ingest --> Validate["Validation des types et bornes (Pydantic)"]
-    Validate --> CheckValid{"Données valides ?"}
-    
-    CheckValid -- Non --> Reject["Rejeter la trame (Erreur 422)"]
-    Reject --> End1([◎ Fin])
+    Start([● Début]) --> Ingest["Réception des mesures des capteurs"]
+    Ingest --> CalcIA["Calcul du pourcentage de risque par l'IA (XGBoost)"]
 
-    CheckValid -- Oui --> Predict["Calculer le gradient d'évolution (Prédiction)"]
-    
-    Predict --> CheckFire{"Fire Alarm == 1\nOU Temp > 50°C ?"}
-    CheckFire -- Oui --> StFire["Statut = FIRE_EMERGENCY"]
-    StFire --> ActFire["Action = Sirène ON + Déverrouiller Porte + Couper Gaz"]
+    CalcIA --> CheckFire{"Fumée détectée\nOU Température > 50°C ?"}
+    CheckFire -- Oui --> StFire["État = URGENCE INCENDIE"]
+    StFire --> ActFire["Activer la sirène + Déverrouiller la porte de sortie"]
 
-    CheckFire -- Non --> CheckGas{"TVOC > 300 ppb\nOU eCO2 > 1000 ppm ?"}
-    CheckGas -- Oui --> StGas["Statut = GAS_LEAK"]
-    StGas --> ActGas["Action = Fermer Électrovanne + Extracteur ON"]
+    CheckFire -- Non --> CheckGas{"Gaz TVOC > 300\nOU CO2 > 1000 ?"}
+    CheckGas -- Oui --> StGas["État = FUITE DE GAZ"]
+    StGas --> ActGas["Fermer l'arrivée de gaz + Activer l'extracteur d'air"]
 
-    CheckGas -- Non --> CheckHeat{"Temp > 28°C ?"}
-    CheckHeat -- Oui --> StHeat["Statut = OVERHEAT"]
-    StHeat --> ActHeat["Action = Activer Climatisation Salon"]
+    CheckGas -- Non --> CheckHeat{"Température > 28°C ?"}
+    CheckHeat -- Oui --> StHeat["État = SURCHAUFFE"]
+    StHeat --> ActHeat["Activer la climatisation automatiquement"]
 
-    CheckHeat -- Non --> StNorm["Statut = NORMAL"]
-    StNorm --> ActNorm["Action = AUCUNE (Surveillance continue)"]
+    CheckHeat -- Non --> StNorm["État = SITUATION NORMALE"]
+    StNorm --> ActNorm["Aucune action de secours requise"]
 
-    ActFire --> Merge["Diffuser l'état et la décision via WebSocket"]
-    ActGas --> Merge
-    ActHeat --> Merge
-    ActNorm --> Merge
+    ActFire --> CheckCrit{"État critique détecté ?"}
+    ActGas --> CheckCrit
+    ActHeat --> CheckCrit
+    ActNorm --> CheckCrit
 
-    Merge --> UpdateUI["Mettre à jour la maquette 2D et le journal d'audit"]
-    UpdateUI --> End2([◎ Fin])
+    CheckCrit -- Oui --> SaveDB["Sauvegarder l'alerte dans la base de données"]
+    SaveDB --> SendMail["Envoyer un email d'alerte au gestionnaire"]
+    SendMail --> RefreshUI["Actualiser le plan 2D de la maison et les graphiques"]
+
+    CheckCrit -- Non --> RefreshUI
+    RefreshUI --> EndSuccess([◎ Fin])
 ```
 
 ---
 
-## 6. Diagramme d'Activités 2 : Parcours opérationnel de l'Utilisateur
+## 6. Diagramme d'Activités 2 : Parcours Opérationnel de l'Utilisateur
 
 ```mermaid
 flowchart TD
-    Start([● Début]) --> Open["Ouvrir l'interface web AURA Simulator"]
-    Open --> Connect["Connexion automatique au flux WebSocket"]
-    Connect --> Choose{"Choisir le mode d'opération"}
+    Start([● Début]) --> Open["Ouvrir l'application de supervision AURA"]
+    Open --> ViewInitial["Visualiser l'état initial de la maison en 2D"]
+    ViewInitial --> Choose{"Quel mode de simulation choisir ?"}
 
-    %% Branche Sandbox
-    Choose -- Mode Sandbox --> Lock["Activer le verrou anti-collision CSV"]
-    Lock --> Sliders["Ajuster les curseurs (Temp, Gaz, Humidité) ou lancer un scénario"]
-    Sliders --> React2D["Observer la réaction des capteurs et des actionneurs 2D"]
-    React2D --> MoreTest{"Continuer les tests manuels ?"}
-    MoreTest -- Oui --> Sliders
-    MoreTest -- Non --> AuditBranch
+    %% Branche Mode Manuel
+    Choose -- Mode Manuel --> Modify["Modifier les curseurs (Température, Gaz) ou lancer un incident"]
+    Modify --> Observe["Observer la réaction automatique des équipements et le score IA"]
+    Observe --> MoreManual{"Continuer les tests ?"}
+    MoreManual -- Oui --> Modify
+    MoreManual -- Non --> CheckSummary
 
-    %% Branche Replayer
-    Choose -- Mode Replayer CSV --> Play["Lancer la lecture du dataset historique (Play)"]
-    Play --> Controls["Contrôler la vitesse (1x à 10x) ou sauter vers un événement"]
-    Controls --> Curves["Analyser les courbes télémétriques et les prédictions"]
-    Curves --> MoreReplay{"Continuer la lecture CSV ?"}
-    MoreReplay -- Oui --> Controls
-    MoreReplay -- Non --> AuditBranch
+    %% Branche Mode Données Historiques
+    Choose -- Mode Données Historiques --> StartReplay["Démarrer la lecture automatique des relevés réels"]
+    StartReplay --> Adjust["Ajuster la vitesse de lecture ou sauter vers un incident"]
+    Adjust --> Track["Suivre l'évolution des courbes et des prédictions IA"]
+    Track --> MoreReplay{"Continuer la lecture ?"}
+    MoreReplay -- Oui --> Adjust
+    MoreReplay -- Non --> CheckSummary
 
-    %% Export Audit
-    AuditBranch{"Exporter le rapport d'audit ?"}
-    AuditBranch -- Oui --> Download["Télécharger l'historique chronologique (JSON)"]
-    Download --> EndSuccess([◎ Fin])
-    AuditBranch -- Non --> EndSuccess
+    %% Bilan des Alertes
+    CheckSummary{"Consulter le bilan des alertes ?"}
+    CheckSummary -- Oui --> VerifyAlerts["Vérifier l'historique sauvegardé et les emails d'alerte"]
+    VerifyAlerts --> EndSuccess([◎ Fin])
+    CheckSummary -- Non --> EndSuccess
 ```
 
 ---
 
-## 7. Diagramme d'Architecture Logicielle Modulaire (3 Couches)
+## 7. Diagramme d'Architecture Logicielle (4 Couches / Composants)
 
 ```mermaid
-graph LR
-    subgraph Layer1["1. Couche Simulation"]
-        CSV["Dataset Kaggle CSV\n(62 630 relevés)"] --> Replayer["Moteur Replayer\n(Play / Pause / Vitesse)"]
-        Sandbox["Contrôleur Sandbox\n(Curseurs & Incidents)"]
+graph TB
+    subgraph Layer1["1. Sources de Données"]
+        CSV["Fichier de Relevés Réels\n(62 630 mesures)"]
+        Sandbox["Simulateur Manuel\n(Curseurs & Scénarios)"]
     end
 
-    subgraph Layer2["2. Système Expert (Backend FastAPI)"]
-        API["API REST FastAPI &\nValidation Pydantic"]
-        Rules["Base de Règles &\nAnalyse Prédictive"]
-        WS["Gestionnaire WebSocket\n(Diffusion Temps Réel)"]
-        API --> Rules --> WS
+    subgraph Layer2["2. Cœur Intelligent (Serveur)"]
+        Expert["Système Expert\n(Règles de Sécurité)"]
+        AI["Intelligence Artificielle\n(Prédiction XGBoost)"]
+        Expert <-->|Évaluation du risque| AI
     end
 
-    subgraph Layer3["3. Visualisation (Frontend React)"]
-        UI2D["Maquette 2D Interactive\n(Animations SVG/CSS)"]
-        Charts["Courbes Télémétriques &\nIndicateurs Prédictifs"]
-        Audio["Synthèse Audio SFX &\nExport Audit JSON"]
+    subgraph Layer3["3. Stockage & Alertes"]
+        DB[("Base de Données\n(Historique Alertes)")]
+        Mail["Service Messagerie\n(Emails d'Urgence)"]
     end
 
-    Replayer -->|HTTP / JSON| API
-    Sandbox -->|HTTP / JSON| API
+    subgraph Layer4["4. Interface Utilisateur"]
+        Plan2D["Plan Interactif 2D\n(Maison & Actionneurs)"]
+        Dashboard["Tableau de Bord\n(Courbes & Score IA)"]
+    end
 
-    WS ==>|WS < 50 ms| UI2D
-    WS ==>|WS < 50 ms| Charts
-    WS ==>|WS < 50 ms| Audio
+    CSV -->|Rejeu temporel| Expert
+    Sandbox -->|Tests manuels| Expert
+
+    Expert -->|Sauvegarde| DB
+    Expert -.->|Notification email| Mail
+    Expert -->|Mise à jour en direct| Plan2D
+    Expert -->|Affichage temps réel| Dashboard
 ```

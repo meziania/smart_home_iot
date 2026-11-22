@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  # ==========================================
+  # Base de données PostgreSQL 16
+  # Stocke l'historique et les alertes critiques
+  # ==========================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: aura-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aura_user
+      POSTGRES_PASSWORD: aura_password
+      POSTGRES_DB: aura_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aura_user -d aura_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ==========================================
+  # Mailpit (Serveur SMTP local + Web UI)
+  # Interface web : http://localhost:8025
+  # Serveur SMTP  : localhost:1025
+  # ==========================================
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: aura-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"  # Port SMTP pour l'envoi d'alertes FastAPI
+      - "8025:8025"  # Interface Web UI pour visualiser les emails reçus
+    environment:
+      MP_MAX_MESSAGES: 5000
+
+volumes:
+  postgres_data:
+    name: aura_postgres_data

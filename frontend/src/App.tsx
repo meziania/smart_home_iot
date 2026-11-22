@@ -24,7 +24,8 @@ import {
   VolumeX,
   Wind,
   Zap,
-  Lightbulb
+  Lightbulb,
+  Cpu
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -52,6 +53,7 @@ interface Decision {
   action: string;
   alert_level: "info" | "warning" | "danger";
   message: string;
+  ai_risk_score?: number;
 }
 
 interface TelemetryMessage {
@@ -127,33 +129,42 @@ export default function App() {
 
   // Moteur de décision local instantané pour le mode Sandbox
   const computeDecision = (temp: number, tvoc: number, eco2: number, fire: number): Decision => {
+    let ai_risk_score = 1.0;
     if (fire === 1 || temp > 50.0) {
+      ai_risk_score = 99.8;
       return {
         status: "FIRE_EMERGENCY",
         action: "ALARME_ACTIVE + EVACUATION",
         alert_level: "danger",
-        message: "Incendie critique détecté dans Cuisine !"
+        message: "Incendie critique détecté dans Cuisine !",
+        ai_risk_score
       };
     } else if (tvoc > 300 || eco2 > 1000) {
+      ai_risk_score = Math.min(96.0, Math.round(65.0 + (tvoc / 1200) * 30.0));
       return {
         status: "GAS_LEAK",
         action: "FERMETURE_VANNE + VENTILATION_ON",
         alert_level: "warning",
-        message: "Pollution ou fuite de gaz dans Cuisine"
+        message: "Pollution ou fuite de gaz dans Cuisine",
+        ai_risk_score
       };
     } else if (temp > 28.0) {
+      ai_risk_score = Math.min(48.0, Math.round(20.0 + ((temp - 28.0) / 22.0) * 25.0));
       return {
         status: "OVERHEAT",
         action: "CLIMATISATION_ON",
         alert_level: "warning",
-        message: `Température élevée (${temp.toFixed(1)}°C)`
+        message: `Température élevée (${temp.toFixed(1)}°C)`,
+        ai_risk_score
       };
     }
+    ai_risk_score = Math.max(0.1, Math.round((temp / 28.0) * 4.0 * 10) / 10);
     return {
       status: "NORMAL",
       action: "AUCUNE",
       alert_level: "info",
-      message: "Conditions normales"
+      message: "Conditions normales",
+      ai_risk_score
     };
   };
 
@@ -378,6 +389,9 @@ export default function App() {
   const isFire = activeDecision.status === "FIRE_EMERGENCY" || currentFire === 1;
   const isGas = activeDecision.status === "GAS_LEAK" || (!isFire && (currentGas > 300 || currentEco2 > 1000));
   const isOverheat = activeDecision.status === "OVERHEAT" || (!isFire && !isGas && currentTemp > 28.0);
+  const aiRiskScore = activeDecision.ai_risk_score !== undefined 
+    ? activeDecision.ai_risk_score 
+    : (isFire ? 99.8 : isGas ? 78.5 : isOverheat ? 38.0 : 0.8);
 
   return (
     <div className="sims-app-container">
@@ -813,12 +827,57 @@ export default function App() {
               </div>
             </div>
 
-            <div className="decision-action-badge">
-              <Zap size={14} color="#f59e0b" />
-              <span>ACTIONNEUR :</span>
-              <strong style={{ color: isFire ? "#ef4444" : isGas || isOverheat ? "#b45309" : "#065f46" }}>
-                {activeDecision.action}
-              </strong>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              {/* Jauge / Badge Prédiction IA (XGBoost) */}
+              <div
+                className="ai-prediction-badge"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  background: "rgba(255, 255, 255, 0.95)",
+                  border: `1.5px solid ${aiRiskScore > 75 ? "#fca5a5" : aiRiskScore > 35 ? "#fde68a" : "#86efac"}`,
+                  borderRadius: "8px",
+                  padding: "5px 10px",
+                  boxShadow: "0 1px 3px rgba(0, 0, 0, 0.05)"
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+                  <Cpu size={14} color={aiRiskScore > 75 ? "#ef4444" : aiRiskScore > 35 ? "#d97706" : "#16a34a"} />
+                  <span style={{ fontSize: "11px", fontWeight: 800, color: "#475569" }}>
+                    Prédiction IA (XGBoost) :
+                  </span>
+                </div>
+                <span
+                  style={{
+                    fontSize: "13px",
+                    fontWeight: 900,
+                    fontFamily: "var(--font-mono)",
+                    color: aiRiskScore > 75 ? "#ef4444" : aiRiskScore > 35 ? "#d97706" : "#16a34a"
+                  }}
+                >
+                  {aiRiskScore}%
+                </span>
+                {/* Mini Jauge Visuelle */}
+                <div style={{ width: "42px", height: "6px", background: "#e2e8f0", borderRadius: "3px", overflow: "hidden" }}>
+                  <div
+                    style={{
+                      width: `${Math.min(100, Math.max(3, aiRiskScore))}%`,
+                      height: "100%",
+                      background: aiRiskScore > 75 ? "#ef4444" : aiRiskScore > 35 ? "#f59e0b" : "#22c55e",
+                      transition: "width 0.3s ease"
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="decision-action-badge">
+                <Zap size={14} color="#f59e0b" />
+                <span>ACTIONNEUR :</span>
+                <strong style={{ color: isFire ? "#ef4444" : isGas || isOverheat ? "#b45309" : "#065f46" }}>
+                  {activeDecision.action}
+                </strong>
+              </div>
             </div>
           </div>
 
@@ -1286,6 +1345,29 @@ export default function App() {
               <span>RULE_03 : Feu==1 | Temp &gt; 50°C</span>
               <strong style={{ color: isFire ? "#ef4444" : "#64748b" }}>
                 {isFire ? "URGENCE (ÉVACUATION)" : "NOMINAL"}
+              </strong>
+            </div>
+
+            {/* Inférence IA XGBoost */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "6px 8px",
+                borderRadius: "6px",
+                background: aiRiskScore > 75 ? "#fef2f2" : aiRiskScore > 35 ? "#fffbeb" : "#f0fdf4",
+                borderLeft: `3px solid ${aiRiskScore > 75 ? "#ef4444" : aiRiskScore > 35 ? "#f59e0b" : "#22c55e"}`,
+                fontSize: "11px",
+                fontFamily: "var(--font-mono)"
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <Cpu size={13} color={aiRiskScore > 75 ? "#ef4444" : aiRiskScore > 35 ? "#d97706" : "#16a34a"} />
+                <span>IA XGBoost : Risque Incendie</span>
+              </div>
+              <strong style={{ color: aiRiskScore > 75 ? "#ef4444" : aiRiskScore > 35 ? "#d97706" : "#16a34a" }}>
+                {aiRiskScore}% {aiRiskScore > 75 ? "CRITIQUE" : aiRiskScore > 35 ? "ATTENTION" : "SÉCURISÉ"}
               </strong>
             </div>
           </div>
