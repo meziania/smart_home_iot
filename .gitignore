@@ -6,6 +6,7 @@ __pycache__/
 .venv/
 env/
 venv/
+nura/data/
 
 # Node
 node_modules/

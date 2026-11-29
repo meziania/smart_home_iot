@@ -1,917 +1,101 @@
-/* ==========================================================================
-   AURA // DIGITAL TWIN • ARCHITECTURE 2D MAISON (STYLE THE SIMS / SIMCITY)
-   ========================================================================== */
-
-.sims-app-container {
-  min-height: 100vh;
-  width: 100%;
-  background-color: #f1f5f9;
-  background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
-  background-size: 24px 24px;
-  display: flex;
-  flex-direction: column;
-  padding: 16px 24px 24px;
-  gap: 16px;
-  box-sizing: border-box;
+:root {
+  color: #e7eeea;
+  background: #101418;
+  font-family: "Segoe UI", sans-serif;
+  --encre: #e7eeea;
+  --muted: #93a199;
+  --fond: #101418;
+  --carte: #171d22;
+  --ligne: #2a3338;
+  --accent: #3dbea1;
+  --danger: #e07a6a;
+  --warn: #e3b15a;
+}
+:root[data-theme="clair"] {
+  color: #1c2420;
+  background: #f3efe7;
+  --encre: #1c2420;
+  --muted: #5c675f;
+  --fond: #f3efe7;
+  --carte: #fffdf8;
+  --ligne: #ddd4c6;
+  --accent: #0f766e;
+  --danger: #9f3d32;
 }
 
-/* ---------------- HEADER BAR ---------------- */
-.sims-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 20px;
-  background: #ffffff;
-  border: 1px solid var(--border-light);
-  border-radius: 14px;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
-}
-
-.sims-brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.brand-icon-house {
-  width: 44px;
-  height: 44px;
-  background: linear-gradient(135deg, #0284c7, #38bdf8);
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-  box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25);
-}
-
-.brand-text h1 {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--text-title);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.brand-badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 20px;
-  background: #e0f2fe;
-  color: #0284c7;
-}
-
-.brand-sub {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-weight: 500;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.mode-pill-group {
-  display: flex;
-  background: #f1f5f9;
-  padding: 4px;
-  border-radius: 10px;
-  gap: 4px;
-}
-
-.mode-tab-btn {
-  padding: 8px 16px;
-  font-size: 13px;
-  font-weight: 700;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.2s;
-  color: var(--text-muted);
-  background: transparent;
-}
-
-.mode-tab-btn.active {
-  background: #ffffff;
-  color: #0f172a;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.connection-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid var(--border-light);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.dot-beacon {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-}
-.dot-beacon.online {
-  background: #10b981;
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
-}
-.dot-beacon.offline {
-  background: #ef4444;
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
-}
-
-/* ---------------- 3-COLUMNS MAIN GRID ---------------- */
-.sims-main-grid {
-  display: grid;
-  grid-template-columns: 340px 1fr 340px;
-  gap: 16px;
-  align-items: stretch;
-  flex: 1;
-}
-
-@media (max-width: 1350px) {
-  .sims-main-grid {
-    grid-template-columns: 310px 1fr 310px;
-  }
-}
-
-@media (max-width: 1100px) {
-  .sims-main-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ---------------- CARDS & PANELS ---------------- */
-.sims-panel-card {
-  background: #ffffff;
-  border: 1px solid var(--border-light);
-  border-radius: 14px;
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
-}
-
-.panel-title-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--border-light);
-  padding-bottom: 12px;
-}
-
-.panel-title-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.icon-box-small {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: #f0f9ff;
-  color: #0284c7;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.title-text-main {
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--text-title);
-}
-
-.title-text-sub {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-/* ---------------- SCENARIO BUTTONS (COLUMN 1) ---------------- */
-.scenarios-2x2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.incident-card-btn {
-  border: 1px solid var(--border-light);
-  border-radius: 10px;
-  padding: 12px;
-  background: #f8fafc;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: left;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.incident-card-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-}
-
-.incident-card-btn.active {
-  border-color: var(--btn-color, #0284c7);
-  background: var(--btn-bg, #f0f9ff);
-  box-shadow: 0 4px 14px var(--btn-shadow, rgba(2, 132, 199, 0.15));
-}
-
-.incident-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--text-title);
-}
-
-.incident-sub-info {
-  font-size: 11px;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-}
-
-/* Sliders Box */
-.sliders-box-sims {
-  background: #f8fafc;
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.slider-unit-sims {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.slider-unit-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.slider-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-title);
-}
-
-.slider-badge-val {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: #ffffff;
-  border: 1px solid var(--border-light);
-}
-
-.slider-scale-limits {
-  display: flex;
-  justify-content: space-between;
-  font-size: 10px;
-  font-family: var(--font-mono);
-  color: var(--text-muted);
-}
-
-/* ==========================================================================
-   CENTER COLUMN: 2D ARCHITECTURAL HOUSE (THE SIMS STYLE)
-   ========================================================================== */
-
-/* Top Decision Banner */
-.decision-hero-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 18px;
-  border-radius: 12px;
-  border: 2px solid;
-  transition: all 0.3s;
-}
-
-.decision-hero-banner.nominal {
-  background: #ecfdf5;
-  border-color: #6ee7b7;
-  color: #065f46;
-}
-
-.decision-hero-banner.warning {
-  background: #fffbeb;
-  border-color: #fcd34d;
-  color: #92400e;
-}
-
-.decision-hero-banner.danger {
-  background: #fef2f2;
-  border-color: #fca5a5;
-  color: #991b1b;
-  animation: pulseDangerBanner 1.2s infinite alternate;
-}
-
-@keyframes pulseDangerBanner {
-  from { box-shadow: 0 0 10px rgba(239, 68, 68, 0.15); }
-  to { box-shadow: 0 0 24px rgba(239, 68, 68, 0.4); }
-}
-
-.decision-main-desc {
-  font-size: 16px;
-  font-weight: 800;
-}
-
-.decision-action-badge {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.06);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* ================= THE ARCHITECTURAL 2D HOUSE FLOOR PLAN ================= */
-.architectural-house-plan {
-  position: relative;
-  background: #334155; /* Épaisseur des murs porteurs extérieurs */
-  border: 6px solid #1e293b;
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--fond); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, p { margin: 0; }
+.appli { max-width: 920px; margin: 0 auto; min-height: 100vh; padding: 1rem 1rem 7rem; }
+.barre { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; }
+.marque { letter-spacing: 0.22em; font-size: 0.78rem; color: var(--accent); }
+.local { color: var(--muted); font-size: 0.85rem; }
+.statut { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; }
+.hero h1 { font-size: 1.8rem; font-weight: 560; margin: 0.35rem 0; }
+.hero p, .muted { color: var(--muted); }
+.grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; margin: 1rem 0; }
+.carte, .annonce, .bulle {
+  background: var(--carte);
+  border: 1px solid var(--ligne);
   border-radius: 16px;
-  height: 520px;
+  padding: 0.85rem;
+}
+.carte strong { display: block; font-size: 1.25rem; margin: 0.2rem 0; }
+.carte span, .annonce span { color: var(--muted); font-size: 0.82rem; }
+.jauge { height: 6px; background: #2c3632; border-radius: 99px; margin-top: 0.45rem; }
+.jauge i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.plan {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  grid-template-rows: 1.15fr 0.85fr;
-  gap: 6px; /* Épaisseur des murs intérieurs */
-  overflow: hidden;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.15), inset 0 2px 6px rgba(0, 0, 0, 0.3);
+  grid-template-columns: 0.8fr 1.2fr;
+  grid-template-areas: "entree salon" "cuisine chambre";
+  gap: 0.55rem;
+  margin: 0.8rem 0;
 }
-
-/* Pièce générique */
-.sims-room {
-  position: relative;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  transition: all 0.3s;
-}
-
-.room-tagline-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  position: relative;
-  z-index: 5;
-}
-
-.room-title-tag {
-  font-size: 13px;
-  font-weight: 800;
-  color: #0f172a;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(4px);
-  padding: 3px 10px;
-  border-radius: 6px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.room-state-pill {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 12px;
-  text-transform: uppercase;
-  font-family: var(--font-mono);
-}
-
-/* ================= 1. CUISINE (SOL CARRELAGE) ================= */
-.room-kitchen {
-  background-color: #f8fafc;
-  background-image: 
-    linear-gradient(#e2e8f0 1.5px, transparent 1.5px),
-    linear-gradient(90deg, #e2e8f0 1.5px, transparent 1.5px);
-  background-size: 24px 24px;
-}
-
-/* Meubles de cuisine */
-.kitchen-furnishings-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 2;
-}
-
-/* Plan de travail en L */
-.kitchen-countertop {
-  position: absolute;
-  top: 48px;
-  left: 16px;
-  width: 170px;
-  height: 55px;
-  background: #e2e8f0;
-  border: 2px solid #cbd5e1;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  padding: 4px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08);
-}
-
-/* Évier */
-.kitchen-sink {
-  width: 44px;
-  height: 38px;
-  background: #cbd5e1;
-  border: 2px solid #94a3b8;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Plaque de cuisson / Cuisinière */
-.kitchen-stove {
-  position: relative;
-  width: 52px;
-  height: 42px;
-  background: #1e293b;
-  border-radius: 4px;
-  border: 2px solid #475569;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  gap: 3px;
-  padding: 4px;
-}
-
-.stove-burner {
-  border-radius: 50%;
-  border: 1.5px solid #64748b;
-  background: #0f172a;
-}
-
-/* Flammes animées au-dessus des brûleurs */
-.stove-flames-animated {
-  position: absolute;
-  top: -28px;
-  left: 2px;
-  width: 48px;
-  height: 30px;
-  pointer-events: none;
-  display: flex;
-  justify-content: space-around;
-  align-items: flex-end;
-  z-index: 6;
-}
-
-.fire-tongue-svg {
-  width: 16px;
-  height: 24px;
-  animation: flameFlicker 0.4s infinite alternate ease-in-out;
-}
-.fire-tongue-svg:nth-child(2) {
-  animation-delay: 0.15s;
-  height: 28px;
-}
-.fire-tongue-svg:nth-child(3) {
-  animation-delay: 0.28s;
-  height: 22px;
-}
-
-@keyframes flameFlicker {
-  0% { transform: scaleY(0.85) scaleX(0.9) skewX(-3deg); filter: drop-shadow(0 0 6px #ef4444); }
-  100% { transform: scaleY(1.25) scaleX(1.1) skewX(4deg); filter: drop-shadow(0 0 14px #f59e0b); }
-}
-
-/* Nuage de gaz toxique vaporeux animé */
-.gas-fumes-overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 5;
-}
-
-.gas-puff-cloud {
-  position: absolute;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(234, 179, 8, 0.45) 0%, rgba(245, 158, 11, 0.2) 60%, transparent 80%);
-  filter: blur(12px);
-  animation: gasPuffMove 3s infinite linear;
-}
-
-@keyframes gasPuffMove {
-  0% { transform: translate(0, 0) scale(0.9); opacity: 0.3; }
-  50% { transform: translate(15px, -15px) scale(1.2); opacity: 0.7; }
-  100% { transform: translate(-10px, -25px) scale(1.4); opacity: 0; }
-}
-
-/* Réfrigérateur */
-.kitchen-fridge {
-  position: absolute;
-  top: 48px;
-  right: 16px;
-  width: 46px;
-  height: 55px;
-  background: #f1f5f9;
-  border: 2px solid #cbd5e1;
-  border-radius: 6px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
-  display: flex;
-  flex-direction: column;
-}
-.fridge-handle {
-  width: 4px;
-  height: 18px;
-  background: #94a3b8;
-  border-radius: 2px;
-  margin: 6px 0 0 4px;
-}
-
-/* ================= 2. SALON (SOL PARQUET BOIS) ================= */
-.room-living {
-  background-color: #fef3c7;
-  background-image: repeating-linear-gradient(
-    45deg,
-    #fef3c7,
-    #fef3c7 12px,
-    #fde68a 12px,
-    #fde68a 24px
-  );
-  position: relative;
-}
-
-/* Cône de lumière chaleureuse quand la lampe est allumée */
-.living-lamp-glow {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 75% 75%, rgba(254, 240, 138, 0.7) 0%, rgba(253, 224, 71, 0.3) 45%, transparent 75%);
-  pointer-events: none;
-  z-index: 3;
-  transition: opacity 0.5s ease;
-}
-
-/* Climatiseur mural */
-.wall-ac-unit {
-  position: absolute;
-  top: 12px;
-  left: 20%;
-  width: 100px;
-  height: 24px;
-  background: #ffffff;
-  border: 2px solid #cbd5e1;
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 8px;
-  z-index: 6;
-}
-
-/* Vagues de froid bleu qui soufflent */
-.ac-cold-airflow {
-  position: absolute;
-  top: 36px;
-  left: 15%;
-  width: 120px;
-  height: 90px;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  z-index: 5;
-}
-
-.cold-breeze-line {
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #38bdf8, #0284c7, transparent);
-  box-shadow: 0 0 10px #38bdf8;
-  animation: coldAirFlow 1.4s infinite linear;
-}
-.cold-breeze-line:nth-child(2) { animation-delay: 0.4s; }
-.cold-breeze-line:nth-child(3) { animation-delay: 0.8s; }
-
-@keyframes coldAirFlow {
-  0% { transform: translateY(-5px); opacity: 0; }
-  50% { opacity: 0.85; }
-  100% { transform: translateY(60px); opacity: 0; }
-}
-
-/* Meubles Salon */
-.living-sofa {
-  position: absolute;
-  top: 75px;
-  left: 24px;
-  width: 110px;
-  height: 50px;
-  background: #0284c7;
-  border: 3px solid #0369a1;
-  border-radius: 10px;
-  box-shadow: 0 4px 10px rgba(2, 132, 199, 0.2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 11px;
-  z-index: 4;
-}
-
-.living-rug {
-  position: absolute;
-  top: 80px;
-  left: 45px;
-  width: 130px;
-  height: 85px;
-  background: #fed7aa;
-  border: 2px dashed #f97316;
-  border-radius: 12px;
-  z-index: 2;
-}
-
-.living-coffee-table {
-  position: absolute;
-  top: 135px;
-  left: 55px;
-  width: 60px;
-  height: 30px;
-  background: #b45309;
-  border-radius: 6px;
-  border: 2px solid #78350f;
-  z-index: 4;
-}
-
-.living-tv-unit {
-  position: absolute;
-  bottom: 20px;
-  left: 24px;
-  width: 120px;
-  height: 18px;
-  background: #1e293b;
-  border-radius: 4px;
-  border: 2px solid #0f172a;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #94a3b8;
-  font-size: 9px;
-  font-weight: 700;
-}
-
-/* Lampe sur pied */
-.living-floor-lamp {
-  position: absolute;
-  bottom: 25px;
-  right: 25px;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #facc15;
-  border: 3px solid #ca8a04;
-  box-shadow: 0 0 16px rgba(250, 204, 21, 0.8);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 6;
-}
-
-/* Personnage Sims debout dans le salon */
-.sims-character-avatar {
-  position: absolute;
-  top: 90px;
-  right: 38px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  z-index: 7;
-  animation: personBobbing 2s infinite ease-in-out;
-}
-
-@keyframes personBobbing {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-
-.person-speech-bubble {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  padding: 2px 6px;
-  border-radius: 10px;
-  font-size: 9px;
-  font-weight: 800;
-  color: #0f172a;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-  white-space: nowrap;
-}
-
-.person-figure-circle {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: #f59e0b;
-  border: 3px solid #d97706;
-  box-shadow: 0 4px 10px rgba(245, 158, 11, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-}
-
-/* ================= 3. CHAMBRE (SOL MOQUETTE BLEUTÉE) ================= */
-.room-bedroom {
-  background-color: #f1f5f9;
-  background-image: radial-gradient(#cbd5e1 1.5px, transparent 1.5px);
-  background-size: 16px 16px;
-}
-
-.bedroom-bed {
-  position: absolute;
-  top: 45px;
-  left: 24px;
-  width: 100px;
-  height: 80px;
-  background: #ffffff;
-  border: 3px solid #94a3b8;
-  border-radius: 8px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  z-index: 4;
-}
-
-.bed-pillow-row {
-  height: 22px;
-  background: #e2e8f0;
-  display: flex;
-  justify-content: space-around;
-  padding: 3px 0;
-}
-.bed-pillow {
-  width: 36px;
-  height: 16px;
-  background: #ffffff;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 4px;
-}
-.bed-blanket {
+.piece { border: 1px solid var(--ligne); background: #12181c; border-radius: 14px; padding: 0.8rem; text-align: left; min-height: 92px; }
+:root[data-theme="clair"] .piece,
+:root[data-theme="clair"] input,
+:root[data-theme="clair"] select,
+:root[data-theme="clair"] .nav { background: #fffdf8; color: #1c2420; }
+.piece.actif, .piece.choisie { border-color: var(--accent); background: #14332c; }
+.piece-entree { grid-area: entree; }
+.piece-salon { grid-area: salon; }
+.piece-cuisine { grid-area: cuisine; }
+.piece-chambre { grid-area: chambre; }
+.piece b { display: block; font-size: 1.4rem; font-weight: 560; }
+.annonce { margin: 0.8rem 0; }
+.annonce em { color: var(--accent); font-style: normal; }
+.saisie, .ligne { display: flex; gap: 0.45rem; }
+input, select {
   flex: 1;
-  background: #6366f1;
+  background: #0e1316;
+  border: 1px solid var(--ligne);
+  border-radius: 12px;
+  padding: 0.7rem 0.8rem;
 }
-
-.bedroom-nightstand {
-  position: absolute;
-  top: 50px;
-  left: 132px;
-  width: 28px;
-  height: 28px;
-  background: #b45309;
-  border-radius: 4px;
-  border: 2px solid #78350f;
-  z-index: 4;
+.nav {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  display: flex; justify-content: space-around;
+  background: #0e1316; border-top: 1px solid var(--ligne);
+  padding: 0.45rem 0.4rem 0.7rem;
 }
-
-/* ================= 4. SAS & ENTRÉE (SOL GRÈS & ÉVACUATION) ================= */
-.room-entrance {
-  background-color: #e2e8f0;
-  background-image: 
-    linear-gradient(#cbd5e1 1px, transparent 1px),
-    linear-gradient(90deg, #cbd5e1 1px, transparent 1px);
-  background-size: 20px 20px;
+.nav button { background: transparent; border: 0; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 0.15rem; font-size: 0.72rem; }
+.nav button.actif { color: var(--accent); }
+.action, .second {
+  border: 0; border-radius: 999px; padding: 0.55rem 0.9rem; background: var(--accent); color: #06231c;
 }
-
-.entrance-door-component {
-  position: absolute;
-  bottom: 12px;
-  right: 24px;
-  width: 80px;
-  height: 38px;
-  background: #ffffff;
-  border: 2px solid #64748b;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 800;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
-  z-index: 4;
-  transition: all 0.3s;
-}
-
-.entrance-door-component.open {
-  border-color: #0284c7;
-  background: #e0f2fe;
-  color: #0369a1;
-  transform: rotate(-15deg);
-}
-
-.siren-alarm-fixture {
-  position: absolute;
-  top: 45px;
-  right: 30px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #fee2e2;
-  border: 2px solid #ef4444;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ef4444;
-  z-index: 6;
-}
-
-.siren-alarm-fixture.flashing {
-  background: #ef4444;
-  color: #ffffff;
-  box-shadow: 0 0 20px #ef4444;
-  animation: strobeRed 0.6s infinite alternate;
-}
-
-@keyframes strobeRed {
-  from { filter: brightness(1); }
-  to { filter: brightness(1.6); transform: scale(1.15); }
-}
-
-/* Actuators Overlay Bar in each room */
-.room-bottom-actuators-bar {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(4px);
-  border: 1px solid var(--border-light);
-  border-radius: 8px;
-  padding: 6px 10px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  position: relative;
-  z-index: 6;
-  font-size: 11px;
-}
-
-.actuator-micro-tag {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 4px;
-}
-
-.spin-fan-anim {
-  animation: spinFan 0.8s linear infinite;
-}
-
-@keyframes spinFan {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* ---------------- RIGHT COLUMN: AUDIT & CHARTS ---------------- */
-.audit-log-stream-sims {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 280px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.audit-card-item {
-  background: #f8fafc;
-  border: 1px solid var(--border-light);
-  border-left-width: 4px;
-  border-radius: 8px;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 12px;
+.second { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.puces { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
+.liste { list-style: none; padding: 0; margin: 0.4rem 0 0; }
+.liste li { padding: 0.55rem 0; border-top: 1px solid var(--ligne); }
+.bulle { margin: 0.45rem 0; }
+.bulle.moi { margin-left: 2rem; }
+.alerte { color: var(--danger); }
+.ok { color: var(--accent); }
+.couches { display: flex; gap: 0.35rem; overflow: auto; margin-bottom: 0.6rem; }
+@media (max-width: 700px) {
+  .barre { align-items: flex-start; flex-direction: column; gap: 0.7rem; }
+  .grille, .plan { grid-template-columns: 1fr; }
+  .plan { grid-template-areas: "salon" "cuisine" "chambre" "entree"; }
 }

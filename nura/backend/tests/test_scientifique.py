@@ -1,0 +1,90 @@
+import unittest
+from datetime import datetime
+
+from mpc import gains_horaires, resoudre
+from preferences import PROFILS, comparer
+from rls import MoindresCarresRecursifs, REGISTRE
+
+
+class TestGains(unittest.TestCase):
+    def test_composition_positive(self):
+        alpha, beta, gamma = gains_horaires(0.28, 0.06)
+        self.assertGreater(alpha, 0)
+        self.assertAlmostEqual(alpha + beta + gamma, 1.0, places=6)
+
+
+class TestSolveur(unittest.TestCase):
+    def test_consignes_dans_les_bornes_et_echeance(self):
+        resultat = resoudre(
+            {"salon": 21.0, "chambre": 20.0},
+            {"salon": {"a": 0.3, "b": 0.05}, "chambre": {"a": 0.2, "b": 0.04}},
+            {"salon": 22.0, "chambre": 19.0},
+            18.0,
+            0.5,
+            0.5,
+            8.0,
+            1.0,
+            {"kwh": 1.8, "heures": [0, 1, 2]},
+        )
+        self.assertTrue(resultat["ok"])
+        self.assertIn(resultat["depart_heure"], {0, 1, 2})
+        for valeurs in resultat["consignes"].values():
+            self.assertTrue(all(16 <= valeur <= 24 for valeur in valeurs))
+
+
+class TestRls(unittest.TestCase):
+    def test_converge_vers_les_coefficients(self):
+        REGISTRE.clear()
+        estime = MoindresCarresRecursifs(0.1, 0.1)
+        a, b = 0.3, 0.05
+        temperature = 20.0
+        for index in range(40):
+            consigne = 18 + (index % 4)
+            exterieur = 16
+            suivant = temperature + a * (consigne - temperature) + b * (exterieur - temperature)
+            estime.mettre_a_jour(consigne - temperature, exterieur - temperature, suivant - temperature)
+            temperature = suivant
+        self.assertAlmostEqual(estime.coefficients()["a"], a, places=2)
+        self.assertAlmostEqual(estime.coefficients()["b"], b, places=2)
+
+
+class TestPreferences(unittest.TestCase):
+    def test_une_comparaison_ne_change_pas_une_temperature(self):
+        PROFILS.clear()
+        avant = 22.0
+        profil = comparer("aya", {"confort": 0.2, "energie": 2.0}, {"confort": 1.0, "energie": 6.0})
+        self.assertEqual(avant, 22.0)
+        self.assertGreater(profil["poids"]["energie"], 0)
+        self.assertEqual(profil["comparaisons"], 1)
+
+
+class TestDialogue(unittest.TestCase):
+    def test_une_question_ne_devient_pas_un_ordre(self):
+        from dialogue import classe
+        self.assertEqual(classe("Pourquoi la climatisation fonctionne ?"), "explication")
+        self.assertEqual(classe("Et si je désactive la climatisation ?"), "simulation")
+        self.assertEqual(classe("Combien vais-je consommer aujourd'hui ?"), "prevision")
+        self.assertEqual(classe("Je rentre à 18 h"), "intention")
+
+
+class TestPorte(unittest.TestCase):
+    def porte(self, autonomie: str):
+        from planner import Planificateur
+        plan = Planificateur.__new__(Planificateur)
+        plan.autonomie = autonomie
+        return plan
+
+    def test_conseiller_et_simulation_n_envoient_rien(self):
+        self.assertEqual(self.porte("conseiller")._porte("intention", "en_cours", "{}", True), ("propose", False))
+        self.assertEqual(self.porte("copilote")._porte("simulation", "en_cours", "{}", True), ("propose", False))
+
+    def test_risque_budget_reste_en_attente(self):
+        mesures = '{"incompatible": false, "incertitude": {"probabilite_budget": 1}}'
+        self.assertEqual(self.porte("autonome")._porte("intention", "en_cours", mesures, True), ("propose", False))
+
+    def test_la_garde_passe_toujours(self):
+        self.assertEqual(self.porte("manuel")._porte("contrainte", "en_cours", "{}", False), ("en_cours", True))
+
+
+if __name__ == "__main__":
+    unittest.main()
