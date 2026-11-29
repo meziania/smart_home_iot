@@ -1,9 +1,13 @@
 {
-  "name": "NURA",
+  "name": "NURA — Copilote de maison",
   "short_name": "NURA",
+  "description": "Ne contrôlez plus votre maison. Collaborez avec elle.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#101418",
-  "theme_color": "#101418",
-  "lang": "fr"
+  "background_color": "#101619",
+  "theme_color": "#101619",
+  "lang": "fr",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
 }

@@ -19,6 +19,16 @@ LIBELLES = {
 ECO = 17.0
 
 
+def irrealisable(plan: dict) -> bool:
+    mesures = ((plan.get("trace") or {}).get("mesures") or "")
+    if not isinstance(mesures, str) or not mesures.startswith("{"):
+        return False
+    try:
+        return bool(json.loads(mesures).get("incompatible"))
+    except json.JSONDecodeError:
+        return False
+
+
 class Planificateur:
     def __init__(self, memoire, twin, bus, garde):
         self.memoire = memoire
@@ -225,6 +235,10 @@ class Planificateur:
         plan = self.memoire.plan(plan_id)
         if plan["statut"] != "propose":
             raise ValueError("Ce plan n'est pas en attente.")
+        if plan.get("source") == "simulation":
+            raise ValueError("Une simulation ne s'exécute pas. Aucune commande n'est envoyée.")
+        if irrealisable(plan):
+            raise ValueError("Ce plan est irréalisable. Revoyez les contraintes avant toute exécution.")
         self._envoyer(plan_id, plan["actions"])
         self.memoire.maj_plan(plan_id, statut="en_cours")
         return self.memoire.plan(plan_id)

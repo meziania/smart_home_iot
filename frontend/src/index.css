@@ -1,7 +1,46 @@
 :root {
+  color: var(--encre);
+  background: var(--fond);
   font-family: "Segoe UI", sans-serif;
-  color: #e7eeea;
-  background: #101418;
+  font-size: 16px;
+  line-height: 1.45;
+  --fond: #101619;
+  --surface: #171f23;
+  --carte: #1c272c;
+  --encre: #e5edeb;
+  --muted: #a8b7b2;
+  --ligne: #2c3b40;
+  --accent: #39bba5;
+  --accent-encre: #06241e;
+  --warn: #d8a768;
+  --danger: #e07a68;
+  --ombre: 0 10px 30px rgb(0 0 0 / 18%);
+  --rayon: 16px;
+  --espace: 1rem;
 }
 
-body { margin: 0; }
+:root[data-theme="clair"] {
+  color: #14201c;
+  background: #f3f7f5;
+  --fond: #f3f7f5;
+  --surface: #ffffff;
+  --carte: #ffffff;
+  --encre: #14201c;
+  --muted: #4e625c;
+  --ligne: #d5e0dc;
+  --accent: #0e8f7e;
+  --accent-encre: #f4fffc;
+  --warn: #8a5a1e;
+  --danger: #9f3a32;
+  --ombre: 0 8px 24px rgb(16 32 28 / 8%);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--fond); color: var(--encre); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

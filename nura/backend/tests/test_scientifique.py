@@ -85,6 +85,12 @@ class TestPorte(unittest.TestCase):
     def test_la_garde_passe_toujours(self):
         self.assertEqual(self.porte("manuel")._porte("contrainte", "en_cours", "{}", False), ("en_cours", True))
 
+    def test_un_plan_irrealisable_est_reconnu(self):
+        from planner import irrealisable
+        self.assertTrue(irrealisable({"trace": {"mesures": '{"incompatible": true}'}}))
+        self.assertFalse(irrealisable({"trace": {"mesures": '{"incompatible": false}'}}))
+        self.assertFalse(irrealisable({"source": "simulation", "trace": None}))
+
 
 if __name__ == "__main__":
     unittest.main()

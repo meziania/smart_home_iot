@@ -270,6 +270,8 @@ class Nura:
             "marge_kwh": round(reste - futur["kwh"], 2),
             "respecte_budget": futur["kwh"] <= reste,
             "par_appareil": futur.get("par_appareil", {}),
+            "courbe": futur.get("courbe") or [],
+            "portee": "Température du salon et kWh cumulés sur 24 h simulées. Ce n'est pas une commande.",
         }
 
     def repondre(self, texte: str) -> dict:
