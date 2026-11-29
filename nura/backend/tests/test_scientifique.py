@@ -199,6 +199,38 @@ class TestCycleDeVie(unittest.TestCase):
         self.assertEqual(plans["a"]["statut"], "termine")
         self.assertEqual(p.bus.envoyes[-1], ("lave", "power", 1.0, "a"))
 
+    def test_un_report_de_plan_annule_n_est_jamais_envoye(self):
+        quand = datetime(2026, 11, 24, 17, 30)
+        plans = {"a": self.plan("a", ("lave", "power", 0))}
+        plans["a"]["actions"][0]["valeur_precedente"] = None
+        p = self.planificateur(plans)
+        p.reports = [{"equipement_id": "lave", "capacite": "power", "valeur": 1, "quand": quand, "plan_id": "a"}]
+        p.annuler("a")
+        self.assertEqual(p.reports, [])
+        self.assertEqual(plans["a"]["statut"], "annule")
+        p.reports = [{"equipement_id": "lave", "capacite": "power", "valeur": 1, "quand": quand, "plan_id": "a"}]
+        self.assertFalse(p.echeances(datetime(2026, 11, 24, 17, 31)))
+        self.assertEqual(p.bus.envoyes, [])
+        self.assertEqual(plans["a"]["statut"], "annule")
+
+    def test_un_plan_recent_retire_la_commande_differee_contraire(self):
+        quand = datetime(2026, 11, 24, 17, 30)
+        plans = {
+            "a": self.plan("a", ("lave", "power", 0)),
+            "b": self.plan("b", ("lave", "power", 0)),
+        }
+        p = self.planificateur(plans)
+        p.reports = [
+            {"equipement_id": "lave", "capacite": "power", "valeur": 1, "quand": quand, "plan_id": "a"},
+            {"equipement_id": "clim", "capacite": "setpoint", "valeur": 19, "quand": quand, "plan_id": "a"},
+            {"equipement_id": "lave", "capacite": "power", "valeur": 0, "quand": quand, "plan_id": "b"},
+        ]
+        p._ecarter_reports("b", [{"equipement_id": "lave", "capacite": "power", "valeur": 0}])
+        self.assertEqual(sorted(item["plan_id"] + item["capacite"] for item in p.reports), ["asetpoint", "bpower"])
+        p.echeances(datetime(2026, 11, 24, 17, 31))
+        self.assertNotIn(("lave", "power", 1.0, "a"), p.bus.envoyes)
+        self.assertIn(("lave", "power", 0.0, "b"), p.bus.envoyes)
+
     def test_une_proposition_recente_retire_l_ancienne(self):
         plans = {"a": self.plan("a"), "b": self.plan("b"), "c": self.plan("c")}
         for cle, genre in (("a", "retour"), ("b", "retour"), ("c", "sommeil")):

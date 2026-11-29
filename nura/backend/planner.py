@@ -61,19 +61,48 @@ class Planificateur:
             mesures=json.dumps(decision["mesures"], ensure_ascii=False),
             envoyer=decision["statut"] == "en_cours",
         )
-        if plan["statut"] == "en_cours":
-            self.reports.extend({**item, "plan_id": plan["id"]} for item in decision["reports"])
+        if plan["statut"] == "en_cours" and decision["reports"]:
+            nouveaux = [{**item, "plan_id": plan["id"]} for item in decision["reports"]]
+            self._ecarter_reports(plan["id"], nouveaux)
+            self.reports.extend(nouveaux)
         return plan
 
     def echeances(self, maintenant: datetime) -> bool:
         dues = [item for item in self.reports if item["quand"] <= maintenant]
         self.reports = [item for item in self.reports if item["quand"] > maintenant]
+        envoyes = []
         for item in dues:
+            if not self._report_suivi(item):
+                continue
             self.bus.commande(item["equipement_id"], item["capacite"], float(item["valeur"]), item.get("plan_id") or "report")
+            envoyes.append(item)
         attendus = {item.get("plan_id") for item in self.reports}
-        for plan_id in {item.get("plan_id") for item in dues} - attendus - {None}:
+        for plan_id in {item.get("plan_id") for item in envoyes} - attendus - {None}:
             self._clore(plan_id, f"Dernière commande différée envoyée à {maintenant:%H:%M}.")
-        return bool(dues)
+        return bool(envoyes)
+
+    def _report_suivi(self, item: dict) -> bool:
+        plan_id = item.get("plan_id")
+        if not plan_id:
+            return True
+        try:
+            plan = self.memoire.plan(plan_id)
+        except KeyError:
+            return False
+        return plan.get("statut") == "en_cours"
+
+    def _oublier_reports(self, plan_id: str) -> None:
+        self.reports = [item for item in self.reports if item.get("plan_id") != plan_id]
+
+    def _ecarter_reports(self, plan_id: str, actions: list[dict]) -> None:
+        """Le plan le plus récent garde la main sur une capacité. L'ancienne commande différée ne part plus."""
+        cles = {(action["equipement_id"], action["capacite"]) for action in actions}
+        if not cles:
+            return
+        self.reports = [
+            item for item in self.reports
+            if item.get("plan_id") == plan_id or (item.get("equipement_id"), item.get("capacite")) not in cles
+        ]
 
     def clore_session_precedente(self) -> int:
         """Au démarrage, les reports en mémoire sont perdus et le banc repart de son état initial."""
@@ -114,6 +143,7 @@ class Planificateur:
         annulés = []
         for plan in self.memoire.plans(40):
             if plan["statut"] in {"en_cours", "arbitrage"}:
+                self._oublier_reports(plan["id"])
                 self.memoire.maj_plan(plan["id"], statut="annule")
                 annulés.append(self._nom(plan))
         actions = []
@@ -202,6 +232,7 @@ class Planificateur:
             raison, "prevision", "en_cours", maintenant, mesures=self._mesures(),
         )
         if debut and plan["statut"] == "en_cours":
+            self._ecarter_reports(plan["id"], [{"equipement_id": cible["id"], "capacite": "power"}])
             self.reports.append({
                 "equipement_id": cible["id"],
                 "capacite": "power",
@@ -238,6 +269,7 @@ class Planificateur:
         self.memoire.maj_plan(plan_id, statut="en_cours")
         raison = plan["trace"]["raison"] + f" Arbitrage retenu : {qui}, consigne {cible:g} °C."
         self.memoire.maj_trace(plan_id, raison)
+        self._ecarter_reports(plan_id, actions)
         self._envoyer(plan_id, actions)
         self._remplacer(plan_id, actions)
         return self.memoire.plan(plan_id)
@@ -248,6 +280,7 @@ class Planificateur:
             raise ValueError("Ce plan n'est plus annulable.")
         if plan["source"] == "contrainte" and self.garde.actives(self.twin):
             raise ValueError("La garde reste active tant que la fuite ou la fumée n'est pas écartée.")
+        self._oublier_reports(plan_id)
         if plan["statut"] == "en_cours":
             inverse = []
             for action in reversed(plan["actions"]):
@@ -272,6 +305,7 @@ class Planificateur:
             raise ValueError("Une simulation ne s'exécute pas. Aucune commande n'est envoyée.")
         if irrealisable(plan):
             raise ValueError("Ce plan est irréalisable. Revoyez les contraintes avant toute exécution.")
+        self._ecarter_reports(plan_id, plan["actions"])
         self._envoyer(plan_id, plan["actions"])
         self.memoire.maj_plan(plan_id, statut="en_cours")
         self._remplacer(plan_id, plan["actions"])
@@ -504,6 +538,7 @@ class Planificateur:
             {"raison": raison, "source": source, "mesures": mesures},
         )
         if (statut == "en_cours") if envoyer is None else envoyer:
+            self._ecarter_reports(plan_id, actions)
             self._envoyer(plan_id, actions)
             self._remplacer(plan_id, actions)
         plan = self.memoire.plan(plan_id)

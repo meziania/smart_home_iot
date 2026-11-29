@@ -82,9 +82,9 @@ export function Assistant({
                   equipements={etat.equipements}
                   occupe={bloque}
                   figee={!vivant}
-                  onAccepter={() => onAgir(`/api/plans/${plan.id}/appliquer`, "POST", undefined, "Plan accepté. Les équipements ont reçu leurs commandes.")}
+                  onAccepter={() => onAgir(`/api/plans/${plan.id}/appliquer`, "POST", undefined, "Plan accepté. Les commandes ont été envoyées. Leur réception par les équipements n'est pas confirmée.")}
                   onRefuser={() => onAgir(`/api/plans/${plan.id}/annuler`, "POST", undefined, "Plan refusé. Aucune commande n'est partie.")}
-                  onAnnuler={() => onAgir(`/api/plans/${plan.id}/annuler`, "POST", undefined, plan.statut === "en_cours" ? "Plan annulé. Les actions inverses ont été envoyées." : "Arbitrage annulé.")}
+                  onAnnuler={() => onAgir(`/api/plans/${plan.id}/annuler`, "POST", undefined, plan.statut === "en_cours" ? "Plan annulé. Les actions inverses ont été envoyées. Leur réception n'est pas confirmée." : "Arbitrage annulé. Aucune commande supplémentaire n'est envoyée.")}
                   onArbitrage={(choix) => onAgir(`/api/plans/${plan.id}/arbitrage`, "POST", { choix }, "Arbitrage enregistré.")}
                 />
               )}
