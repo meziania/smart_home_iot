@@ -138,6 +138,86 @@ class TestPorte(unittest.TestCase):
         self.assertFalse(irrealisable({"source": "simulation", "trace": None}))
 
 
+class TestCycleDeVie(unittest.TestCase):
+    def planificateur(self, plans):
+        from planner import Planificateur
+
+        class Memoire:
+            def plans(self, _limite=30):
+                return list(plans.values())
+
+            def plan(self, plan_id):
+                return plans[plan_id]
+
+            def maj_plan(self, plan_id, statut):
+                plans[plan_id]["statut"] = statut
+
+            def maj_trace(self, plan_id, raison):
+                plans[plan_id]["trace"]["raison"] = raison
+
+        class Bus:
+            envoyes = []
+
+            def commande(self, *args):
+                self.envoyes.append(args)
+
+        p = Planificateur.__new__(Planificateur)
+        p.memoire = Memoire()
+        p.bus = Bus()
+        p.reports = []
+        return p
+
+    @staticmethod
+    def plan(plan_id, *actions):
+        return {
+            "id": plan_id, "statut": "en_cours", "source": "prevision",
+            "actions": [{"equipement_id": e, "capacite": c, "valeur": v} for e, c, v in actions],
+            "trace": {"raison": "Raison."},
+        }
+
+    def test_un_plan_remplace_est_termine(self):
+        plans = {"a": self.plan("a", ("lave", "power", 0)), "b": self.plan("b", ("lave", "power", 0), ("clim", "setpoint", 20))}
+        p = self.planificateur(plans)
+        p._remplacer("b", plans["b"]["actions"])
+        self.assertEqual(plans["a"]["statut"], "termine")
+        self.assertIn("Remplacé par le plan b", plans["a"]["trace"]["raison"])
+        self.assertEqual(plans["b"]["statut"], "en_cours")
+
+    def test_un_recouvrement_partiel_reste_en_cours(self):
+        plans = {"a": self.plan("a", ("lave", "power", 0), ("clim", "setpoint", 17)), "b": self.plan("b", ("lave", "power", 0))}
+        p = self.planificateur(plans)
+        p._remplacer("b", plans["b"]["actions"])
+        self.assertEqual(plans["a"]["statut"], "en_cours")
+
+    def test_le_dernier_report_termine_le_plan(self):
+        plans = {"a": self.plan("a", ("lave", "power", 0))}
+        p = self.planificateur(plans)
+        p.reports = [{"equipement_id": "lave", "capacite": "power", "valeur": 1, "quand": datetime(2026, 11, 24, 17, 30), "plan_id": "a"}]
+        p._remplacer("z", [{"equipement_id": "lave", "capacite": "power"}])
+        self.assertEqual(plans["a"]["statut"], "en_cours")
+        p.echeances(datetime(2026, 11, 24, 17, 31))
+        self.assertEqual(plans["a"]["statut"], "termine")
+        self.assertEqual(p.bus.envoyes[-1], ("lave", "power", 1.0, "a"))
+
+    def test_une_proposition_recente_retire_l_ancienne(self):
+        plans = {"a": self.plan("a"), "b": self.plan("b"), "c": self.plan("c")}
+        for cle, genre in (("a", "retour"), ("b", "retour"), ("c", "sommeil")):
+            plans[cle].update(statut="propose", source="intention", intention={"type": genre})
+        p = self.planificateur(plans)
+        p._retirer_propositions(plans["b"])
+        self.assertEqual(plans["a"]["statut"], "annule")
+        self.assertEqual(plans["b"]["statut"], "propose")
+        self.assertEqual(plans["c"]["statut"], "propose")
+
+    def test_le_redemarrage_clot_les_plans_suivis(self):
+        plans = {"a": self.plan("a", ("lave", "power", 0)), "b": self.plan("b", ("lave", "power", 0))}
+        plans["b"]["statut"] = "annule"
+        p = self.planificateur(plans)
+        self.assertEqual(p.clore_session_precedente(), 1)
+        self.assertEqual(plans["a"]["statut"], "termine")
+        self.assertEqual(plans["b"]["statut"], "annule")
+
+
 class TestFuturLab(unittest.TestCase):
     def test_depart_correspond_aux_entrees_du_simulateur(self):
         from unittest import mock

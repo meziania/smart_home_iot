@@ -62,15 +62,44 @@ class Planificateur:
             envoyer=decision["statut"] == "en_cours",
         )
         if plan["statut"] == "en_cours":
-            self.reports.extend(decision["reports"])
+            self.reports.extend({**item, "plan_id": plan["id"]} for item in decision["reports"])
         return plan
 
     def echeances(self, maintenant: datetime) -> bool:
         dues = [item for item in self.reports if item["quand"] <= maintenant]
         self.reports = [item for item in self.reports if item["quand"] > maintenant]
         for item in dues:
-            self.bus.commande(item["equipement_id"], item["capacite"], float(item["valeur"]), "report")
+            self.bus.commande(item["equipement_id"], item["capacite"], float(item["valeur"]), item.get("plan_id") or "report")
+        attendus = {item.get("plan_id") for item in self.reports}
+        for plan_id in {item.get("plan_id") for item in dues} - attendus - {None}:
+            self._clore(plan_id, f"Dernière commande différée envoyée à {maintenant:%H:%M}.")
         return bool(dues)
+
+    def clore_session_precedente(self) -> int:
+        """Au démarrage, les reports en mémoire sont perdus et le banc repart de son état initial."""
+        clos = 0
+        for plan in self.memoire.plans(80):
+            if plan["statut"] == "en_cours":
+                self._clore(plan["id"], "Service redémarré : ce plan n'est plus suivi et ses commandes différées sont abandonnées.")
+                clos += 1
+        return clos
+
+    def _remplacer(self, plan_id: str, actions: list[dict]) -> None:
+        commandees = {(a["equipement_id"], a["capacite"]) for a in actions}
+        if not commandees:
+            return
+        for plan in self.memoire.plans(80):
+            if plan["id"] == plan_id or plan["statut"] != "en_cours" or not plan["actions"]:
+                continue
+            if any(item.get("plan_id") == plan["id"] for item in self.reports):
+                continue
+            if {(a["equipement_id"], a["capacite"]) for a in plan["actions"]} <= commandees:
+                self._clore(plan["id"], f"Remplacé par le plan {plan_id}, qui commande les mêmes équipements.")
+
+    def _clore(self, plan_id: str, note: str) -> None:
+        plan = self.memoire.plan(plan_id)
+        self.memoire.maj_plan(plan_id, statut="termine")
+        self.memoire.maj_trace(plan_id, ((plan.get("trace") or {}).get("raison") or "") + " " + note)
 
     def appliquer_garde(self, contraintes: list[dict] | None = None, maintenant: datetime | None = None) -> dict | None:
         if contraintes is None:
@@ -155,12 +184,6 @@ class Planificateur:
         if debut:
             attente_h = max(0.25, (debut - maintenant).total_seconds() / 3600)
             evite = round(float(cible["etat"].get("power_w", 0) or 0) / 1000 * min(2, attente_h), 2)
-            self.reports.append({
-                "equipement_id": cible["id"],
-                "capacite": "power",
-                "valeur": 1,
-                "quand": debut,
-            })
             raison = (
                 f"Prévision 2 h : {prevision['energie_jour_kwh']} kWh sur un budget de {prevision['budget_kwh']} kWh. "
                 f"{cible['nom']} est reporté à {debut:%H:%M} pour finir avant {int(cible['fin_avant_heure'])} h. "
@@ -174,10 +197,19 @@ class Planificateur:
                 f"{cible['nom']} est coupé. Énergie évitée estimée : {evite} kWh. "
                 f"Sans ce dépassement, il resterait en marche."
             )
-        return self._creer(
+        plan = self._creer(
             [self._brouillon(cible, "power", 0)],
             raison, "prevision", "en_cours", maintenant, mesures=self._mesures(),
         )
+        if debut and plan["statut"] == "en_cours":
+            self.reports.append({
+                "equipement_id": cible["id"],
+                "capacite": "power",
+                "valeur": 1,
+                "quand": debut,
+                "plan_id": plan["id"],
+            })
+        return plan
 
     def arbitrer(self, plan_id: str, choix: str) -> dict:
         plan = self.memoire.plan(plan_id)
@@ -207,6 +239,7 @@ class Planificateur:
         raison = plan["trace"]["raison"] + f" Arbitrage retenu : {qui}, consigne {cible:g} °C."
         self.memoire.maj_trace(plan_id, raison)
         self._envoyer(plan_id, actions)
+        self._remplacer(plan_id, actions)
         return self.memoire.plan(plan_id)
 
     def annuler(self, plan_id: str) -> dict:
@@ -241,6 +274,7 @@ class Planificateur:
             raise ValueError("Ce plan est irréalisable. Revoyez les contraintes avant toute exécution.")
         self._envoyer(plan_id, plan["actions"])
         self.memoire.maj_plan(plan_id, statut="en_cours")
+        self._remplacer(plan_id, plan["actions"])
         return self.memoire.plan(plan_id)
 
     def _absence(self, intention: dict, maintenant: datetime) -> dict:
@@ -471,7 +505,21 @@ class Planificateur:
         )
         if (statut == "en_cours") if envoyer is None else envoyer:
             self._envoyer(plan_id, actions)
-        return self.memoire.plan(plan_id)
+            self._remplacer(plan_id, actions)
+        plan = self.memoire.plan(plan_id)
+        if source == "intention" and plan.get("intention"):
+            self._retirer_propositions(plan)
+        return plan
+
+    def _retirer_propositions(self, recent: dict) -> None:
+        genre = recent["intention"]["type"]
+        for plan in self.memoire.plans(80):
+            if plan["id"] == recent["id"] or plan["statut"] != "propose" or plan["source"] != "intention":
+                continue
+            if (plan.get("intention") or {}).get("type") == genre:
+                self.memoire.maj_plan(plan["id"], statut="annule")
+                raison = ((plan.get("trace") or {}).get("raison") or "") + f" Remplacée par la proposition {recent['id']}, plus récente."
+                self.memoire.maj_trace(plan["id"], raison)
 
     def _porte(self, source: str, statut: str, mesures: str, envoyer: bool | None) -> tuple[str, bool]:
         if source == "contrainte":

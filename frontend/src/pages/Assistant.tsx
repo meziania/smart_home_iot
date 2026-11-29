@@ -1,18 +1,20 @@
 import { useEffect, useRef, type FormEvent } from "react";
-import { Mic, Send, Volume2, VolumeX } from "lucide-react";
+import { CalendarClock, CircleHelp, MessageCircle, Mic, Send, Thermometer, Volume2, VolumeX, Zap, type LucideIcon } from "lucide-react";
 import type { Agir, Bulle, Etat, Humeur, Prevision } from "../types";
 import { GROUPES_SUGGESTIONS, estSimulation, libelleGenre } from "../format";
 import { DecisionCard } from "../components/DecisionCard";
 import { NuraSymbol } from "../components/NuraSymbol";
 
+const ICONES: Record<string, LucideIcon> = { Confort: Thermometer, Énergie: Zap, Anticipation: CalendarClock, Compréhension: CircleHelp };
+
 function CartePrevision({ prevision }: { prevision: Prevision }) {
   const reste = prevision.budget_kwh - prevision.energie_jour_kwh;
   return (
     <div className="kpis">
-      <div className="kpi"><span>Déjà compté</span><strong>{prevision.deja_kwh ?? "inconnu"}{prevision.deja_kwh != null ? " kWh" : ""}</strong></div>
+      <div className="kpi"><span>Consommation aujourd'hui</span><strong>{prevision.deja_kwh ?? "inconnue"}{prevision.deja_kwh != null ? " kWh" : ""}</strong></div>
       <div className="kpi"><span>Deux prochaines heures</span><strong>+{prevision.energie_kwh_2h} kWh</strong></div>
-      <div className={`kpi ${prevision.depasse ? "danger" : ""}`}><span>Journée prévue</span><strong>{prevision.energie_jour_kwh} kWh</strong></div>
-      <div className={`kpi ${reste < 0 ? "danger" : ""}`}><span>Budget</span><strong>{prevision.budget_kwh} kWh · marge {reste.toFixed(1)}</strong></div>
+      <div className={`kpi ${prevision.depasse ? "danger" : ""}`}><span>Total projeté dans 2 h</span><strong>{prevision.energie_jour_kwh} kWh</strong></div>
+      <div className={`kpi ${reste < 0 ? "danger" : ""}`}><span>Budget restant après 2 h</span><strong>{reste.toFixed(1)} kWh sur {prevision.budget_kwh}</strong></div>
       <p className="muted petit">Météo {prevision.meteo.source}, {prevision.meteo.exterieur_c} °C. Prévision calculée, pas une mesure.</p>
     </div>
   );
@@ -42,28 +44,25 @@ export function Assistant({
   }, [bulles.length, occupe]);
   const choisir = (phrase: string) => { onTexte(phrase); saisie.current?.focus(); };
   return (
-    <section className="page">
+    <section className="page assistant">
       <h1>Assistant</h1>
-      <p className="muted">Une question explique. « Combien » prévoit. « Et si » simule sans MQTT. Une intention suit le niveau d'autonomie.</p>
+      <p className="muted">Une question explique. « Combien » prévoit. « Et si » simule sans toucher aux équipements. Une intention suit le niveau d'autonomie choisi.</p>
       <div className="conversation" aria-live="polite">
         {!bulles.length && (
           <div className="accueil-assistant">
             <NuraSymbol humeur={humeur} grand />
-            <p>Dites un objectif que la maison peut traiter, ou partez d'une suggestion.</p>
-            <div className="groupes">
-              {GROUPES_SUGGESTIONS.map((groupe) => (
-                <article key={groupe.titre} className="carte groupe">
-                  <h2>{groupe.titre}</h2>
-                  <p className="muted petit">{groupe.texte}</p>
-                  <div className="puces">
-                    {groupe.phrases.map((phrase) => (
-                      <button key={phrase.texte} type="button" className="second" onClick={() => choisir(phrase.texte)} title={libelleGenre(phrase.genre)}>
-                        {phrase.texte}
-                      </button>
-                    ))}
-                  </div>
-                </article>
-              ))}
+            <h2>Bonjour, que souhaitez-vous pour la maison ?</h2>
+            <p className="muted">Dites un objectif, posez une question ou partez d'une suggestion.</p>
+            <div className="suggestions">
+              {GROUPES_SUGGESTIONS.flatMap((groupe) => {
+                const Icone = ICONES[groupe.titre] ?? MessageCircle;
+                return groupe.phrases.map((phrase) => (
+                  <button key={phrase.texte} type="button" className="suggestion" onClick={() => choisir(phrase.texte)}>
+                    <Icone size={16} aria-hidden="true" />
+                    <span>{phrase.texte}<small>{groupe.titre} · {libelleGenre(phrase.genre)}</small></span>
+                  </button>
+                ));
+              })}
             </div>
           </div>
         )}
@@ -83,7 +82,7 @@ export function Assistant({
                   equipements={etat.equipements}
                   occupe={bloque}
                   figee={!vivant}
-                  onAccepter={() => onAgir(`/api/plans/${plan.id}/appliquer`, "POST", undefined, "Plan accepté. Les commandes sont parties sur MQTT.")}
+                  onAccepter={() => onAgir(`/api/plans/${plan.id}/appliquer`, "POST", undefined, "Plan accepté. Les équipements ont reçu leurs commandes.")}
                   onRefuser={() => onAgir(`/api/plans/${plan.id}/annuler`, "POST", undefined, "Plan refusé. Aucune commande n'est partie.")}
                   onAnnuler={() => onAgir(`/api/plans/${plan.id}/annuler`, "POST", undefined, plan.statut === "en_cours" ? "Plan annulé. Les actions inverses ont été envoyées." : "Arbitrage annulé.")}
                   onArbitrage={(choix) => onAgir(`/api/plans/${plan.id}/arbitrage`, "POST", { choix }, "Arbitrage enregistré.")}

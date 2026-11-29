@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Thermometer, Wallet, Zap } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Depart, Etat, Scenario } from "../types";
 import { RejetServeur, calculerFutur } from "../api";
@@ -46,8 +47,9 @@ export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; pie
   const enVol = useRef(false);
   const reglable = consigneReglable(etat.equipements, piece);
   const laveAllume = etat.equipements.some((e) => e.deferrable && Number(e.etat.power || 0) >= 1);
+  const laisser = laveAllume && lave;
   const courant = scenarios[0];
-  const perime = courant != null && (courant.zone !== piece || (reglable && courant.consigne !== consigne) || courant.delta !== delta || courant.lave !== lave);
+  const perime = courant != null && (courant.zone !== piece || (reglable && courant.consigne !== consigne) || courant.delta !== delta || courant.lave !== laisser);
   const nomZone = (id: string) => etat.zones.find((zone) => zone.id === id)?.nom ?? id;
   const nomEquipement = (id: string) => etat.equipements.find((e) => e.id === id)?.nom ?? id;
 
@@ -57,8 +59,8 @@ export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; pie
     setOccupe(true);
     setErreur("");
     try {
-      const resultat = await calculerFutur({ zone_id: piece, consigne: reglable ? consigne : CIBLE_PAR_DEFAUT, lave, delta_exterieur: delta });
-      setScenarios((liste) => [{ id: crypto.randomUUID(), zone: piece, consigne: reglable ? consigne : null, delta, lave, resultat, calcule_le: new Date().toISOString() }, ...liste].slice(0, 4));
+      const resultat = await calculerFutur({ zone_id: piece, consigne: reglable ? consigne : CIBLE_PAR_DEFAUT, lave: laisser, delta_exterieur: delta });
+      setScenarios((liste) => [{ id: crypto.randomUUID(), zone: piece, consigne: reglable ? consigne : null, delta, lave: laisser, resultat, calcule_le: new Date().toISOString() }, ...liste].slice(0, 4));
     } catch (exc) {
       setErreur(exc instanceof RejetServeur
         ? `Calcul refusé par le service : ${exc.message}`
@@ -76,7 +78,7 @@ export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; pie
   return (
     <section className="page">
       <h1>Future Lab</h1>
-      <p className="annonce warn">Mode expérimental. Horizon simulé de 24 h. Aucune commande MQTT n'est envoyée. Le résultat décrit une consommation future simulée, distincte des kilowattheures déjà comptés.</p>
+      <p className="annonce warn">Mode expérimental. Horizon simulé de 24 h. Aucun équipement ne sera modifié. Le résultat décrit une consommation future simulée, distincte des kilowattheures déjà comptés.</p>
       <div className="deux">
         <article className="carte">
           <h2>Configuration</h2>
@@ -92,8 +94,8 @@ export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; pie
             ))}
           </div>
           {!reglable && <p className="warn petit">Aucun équipement de {nomZone(piece)} ne règle une consigne. La simulation garde {CIBLE_PAR_DEFAUT} °C comme cible de confort, sans action thermique.</p>}
-          <label className="case"><input type="checkbox" checked={lave} onChange={(event) => setLave(event.target.checked)} /> Laisser tourner les appareils reportables</label>
-          <p className="muted petit">{laveAllume ? "Un appareil reportable est allumé maintenant. Décoché, la simulation l'éteint." : "Aucun appareil reportable n'est allumé maintenant : cette case ne change rien au résultat."}</p>
+          <label className={`case ${laveAllume ? "" : "inactive"}`}><input type="checkbox" checked={laveAllume && lave} disabled={!laveAllume} onChange={(event) => setLave(event.target.checked)} /> Laisser tourner les appareils reportables</label>
+          <p className="muted petit">{laveAllume ? "Un appareil reportable est allumé maintenant. Décoché, la simulation l'éteint." : "Option indisponible : aucun appareil reportable n'est allumé, elle ne changerait rien au résultat."}</p>
           <label>Variation météo {delta > 0 ? `+${delta}` : delta} °C
             <input type="range" min={-4} max={4} step={1} value={delta} aria-label="Variation météo" onChange={(event) => setDelta(Number(event.target.value))} />
           </label>
@@ -103,12 +105,22 @@ export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; pie
         </article>
         <article className="carte">
           <h2>Résultat</h2>
-          {!courant && <p className="muted">Aucun scénario calculé dans cette session.</p>}
+          {!courant && (
+            <div className="explorer">
+              <p className="muted">Choisissez une pièce et des réglages, puis lancez le calcul. Le simulateur déroule les 24 prochaines heures et montrera :</p>
+              <div className="impacts">
+                <div><Zap size={18} aria-hidden="true" /><strong>Énergie</strong><span className="muted petit">Les kWh futurs, au total et par appareil.</span></div>
+                <div><Thermometer size={18} aria-hidden="true" /><strong>Confort</strong><span className="muted petit">L'écart à la cible, en degrés-heures, et la trajectoire de température.</span></div>
+                <div><Wallet size={18} aria-hidden="true" /><strong>Budget</strong><span className="muted petit">La marge laissée sur le budget restant du jour.</span></div>
+              </div>
+              <p className="muted petit">Aucun scénario n'est encore calculé dans cette session. Aucun équipement ne sera modifié.</p>
+            </div>
+          )}
           {courant && perime && <p className="warn">Les réglages ont changé. Le résultat affiché correspond au scénario précédent.</p>}
           {courant && (
             <>
               <p className="muted petit">
-                {nomZone(courant.zone)} · {courant.consigne == null ? "sans consigne réglable" : `consigne ${courant.consigne} °C`} · calculé à {heure(courant.calcule_le)}.
+                {nomZone(courant.zone)} · {courant.consigne == null ? "sans consigne réglable" : `consigne ${courant.consigne} °C`} · calculé à {heure(courant.calcule_le)} (heure réelle).
               </p>
               {depart
                 ? <p className="muted petit"><strong>Conditions utilisées par le simulateur.</strong> {texteDepart(depart, nomEquipement)}</p>
@@ -119,7 +131,7 @@ export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; pie
                 <MetricCard label="Inconfort" valeur={courant.resultat.inconfort_ch == null ? "inconnu" : `${courant.resultat.inconfort_ch} °C·h`} />
                 <MetricCard label="Extérieur utilisé" valeur={`${courant.resultat.exterieur_c} °C`} detail={depart ? `Météo de base ${depart.exterieur_base_c} °C (${depart.meteo_source})` : undefined} />
               </div>
-              <p className="muted petit">MQTT : {courant.resultat.mqtt ? "une commande serait partie" : "aucune commande"}.</p>
+              <p className={courant.resultat.mqtt ? "warn petit" : "muted petit"}>{courant.resultat.mqtt ? "Le service signale qu'une commande accompagnerait ce scénario." : "Aucun équipement ne sera modifié."}</p>
               {barres.length > 0 && (
                 <figure>
                   <figcaption className="muted petit">kWh futurs par appareil sur 24 h simulées.</figcaption>

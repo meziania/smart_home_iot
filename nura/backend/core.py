@@ -95,6 +95,7 @@ class Nura:
         self.apprentissage = True
         self.planificateur.autonomie = self.autonomie
         self._recharger()
+        self.planificateur.clore_session_precedente()
 
     def _recharger(self) -> None:
         self.twin.charger_structure(
@@ -318,8 +319,9 @@ class Nura:
             return {
                 "genre": genre,
                 "texte": (
-                    f"Prévision du jour : {prevision['energie_jour_kwh']} kWh sur un budget de {prevision['budget_kwh']} kWh. "
-                    f"Les deux prochaines heures ajoutent {prevision['energie_kwh_2h']} kWh. "
+                    f"Aujourd'hui, {prevision.get('deja_kwh')} kWh sont comptés et les deux prochaines heures ajoutent {prevision['energie_kwh_2h']} kWh, "
+                    f"soit {prevision['energie_jour_kwh']} kWh sur un budget de {prevision['budget_kwh']} kWh. "
+                    f"Au-delà de deux heures, la journée n'est pas encore prévue. "
                     f"Météo {prevision['meteo']['source']}, {prevision['meteo']['exterieur_c']} °C."
                 ),
                 "prevision": prevision,
@@ -327,7 +329,7 @@ class Nura:
         if genre == "simulation":
             plan = self.simuler_intention(texte)
             raison = (plan.get("trace") or {}).get("raison") or "Simulation terminée."
-            return {"genre": genre, "texte": "Simulation, aucune commande MQTT. " + raison, "plan": plan}
+            return {"genre": genre, "texte": "Simulation : aucun équipement ne sera modifié. " + raison, "plan": plan}
         if genre == "priorite":
             self.maj_contraintes(None, None, None, {"poids_confort": 0.25, "poids_energie": 0.6, "poids_calme": 0.15})
             return {"genre": genre, "texte": "Priorité énergie pour les prochains plans : confort 0,25, énergie 0,60, calme 0,15. Aucun appareil n'a été commandé."}
@@ -372,6 +374,7 @@ class Nura:
                 "capacite": item["capacite"],
                 "valeur": item["valeur"],
                 "quand": datetime.fromisoformat(item["quand"]),
+                "plan_id": plan["id"],
             })
 
     def _profils(self, plan: dict, renforcer: bool) -> list[str]:

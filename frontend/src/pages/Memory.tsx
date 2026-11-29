@@ -1,12 +1,32 @@
-import { useState } from "react";
-import type { Agir, Etat, Occupant } from "../types";
-import { libellePresence, pourcentage, presenceIncertaine, presenceProbable } from "../format";
+import { useState, type ReactNode } from "react";
+import { Clock, DoorOpen, Lightbulb } from "lucide-react";
+import type { Agir, Etat, Occupant, Routine } from "../types";
+import { libellePresence, lireRoutine, pourcentage, presenceIncertaine, presenceProbable } from "../format";
 
 const PROVENANCE = "Calculée à partir des observations enregistrées. Les observations du 21 au 28 novembre 2026 sont des données de démonstration écrites dans le catalogue, pas des mesures du foyer.";
 
 function Avatar({ occupant }: { occupant: Occupant }) {
   const classe = presenceProbable(occupant) ? "probable" : presenceIncertaine(occupant) ? "incertain" : "absent";
   return <span className={`avatar ${classe}`} aria-hidden="true">{occupant.nom.slice(0, 1)}</span>;
+}
+
+function Habitude({ routine, children }: { routine: Routine; children?: ReactNode }) {
+  const lu = lireRoutine(routine.libelle, routine.recurrence, routine.heure, routine.minute);
+  const texte = routine.libelle.toLowerCase();
+  const Icone = texte.includes("lumi") ? Lightbulb : texte.includes("quitter") ? DoorOpen : Clock;
+  return (
+    <div className="carte habitude">
+      <div className="ligne">
+        <span className="icone-habitude" aria-hidden="true"><Icone size={18} /></span>
+        <div>
+          <h3>{lu.titre}</h3>
+          <p className="muted petit">{lu.quand} vers <strong>{lu.horaire}</strong>{lu.marge ? ` (± ${lu.marge} min)` : ""}</p>
+        </div>
+      </div>
+      <p className="petit">Confiance {pourcentage(routine.confiance)} · repérée dans les observations, pas déclarée.</p>
+      {children}
+    </div>
+  );
 }
 
 function Preference({ occupant, occupe, onAgir }: { occupant: Occupant; occupe: boolean; onAgir: Agir }) {
@@ -37,7 +57,6 @@ export function Memory({ etat, occupe, onAgir }: { etat: Etat; occupe: boolean; 
   const proposees = etat.routines.filter((routine) => routine.statut === "proposee");
   const confirmees = etat.routines.filter((routine) => routine.statut === "confirmee");
   const nom = (id: string) => etat.occupants.find((o) => o.id === id)?.nom ?? id;
-  const horaire = (h: number, m: number) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   return (
     <section className="page">
       <h1>Mémoire</h1>
@@ -63,23 +82,22 @@ export function Memory({ etat, occupe, onAgir }: { etat: Etat; occupe: boolean; 
         <p>{etat.habitudes?.weekend?.message || "Week-end : pas assez d'observations."}</p>
         <div className="comparer">
           {proposees.map((routine) => (
-            <div key={routine.id} className="carte habitude">
-              <h3>{routine.libelle}</h3>
-              <p>{horaire(routine.heure, routine.minute)} · {routine.recurrence} · confiance {pourcentage(routine.confiance)}</p>
+            <Habitude key={routine.id} routine={routine}>
               <div className="puces">
                 <button type="button" className="action" disabled={occupe} onClick={() => onAgir(`/api/routines/${routine.id}`, "POST", { statut: "confirmee" }, "Habitude confirmée.")}>Confirmer</button>
                 <button type="button" className="second" disabled={occupe} onClick={() => onAgir(`/api/routines/${routine.id}`, "POST", { statut: "rejetee" }, "Habitude rejetée.")}>Rejeter</button>
               </div>
-            </div>
+            </Habitude>
           ))}
         </div>
         {!proposees.length && <p className="muted">Aucune habitude en attente.</p>}
       </article>
       <article className="carte">
         <h2>Habitudes confirmées</h2>
-        {confirmees.map((routine) => (
-          <p key={routine.id}>{routine.libelle} · {horaire(routine.heure, routine.minute)} · {routine.recurrence}</p>
-        ))}
+        <p className="muted petit">Vous les avez validées. NURA peut les rappeler dans « À venir ».</p>
+        <div className="comparer">
+          {confirmees.map((routine) => <Habitude key={routine.id} routine={routine} />)}
+        </div>
         {!confirmees.length && <p className="muted">Aucune habitude confirmée.</p>}
       </article>
       <article className="carte">

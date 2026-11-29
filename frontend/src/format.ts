@@ -94,6 +94,30 @@ export function libelleCouche(couche: string) {
   return noms[couche] ?? couche;
 }
 
+export function titrePlan(plan: Plan) {
+  const texte = plan.intention?.texte_source?.trim();
+  if (texte) return `« ${texte.charAt(0).toUpperCase()}${texte.slice(1)} »`;
+  if (plan.source === "prevision") return "Report d'un appareil pour tenir le budget";
+  if (plan.source === "contrainte") return "Protection fuite ou fumée";
+  if (plan.source === "routine") return "Habitude confirmée";
+  return resume(plan.trace?.raison || "Décision sans objectif textuel");
+}
+
+export function raisonPlan(plan: Plan) {
+  const brute = plan.trace?.raison || "Aucune raison calculée.";
+  const reste = brute.replace(/^(Objectif|Intention) « [^»]*» ?[:.]? ?/, "").trim();
+  return reste ? reste.charAt(0).toUpperCase() + reste.slice(1) : brute;
+}
+
+export function lireRoutine(libelle: string, recurrence: string, heureH: number, minute: number) {
+  const [entete, detail = libelle] = libelle.split(" — ");
+  const marge = entete.match(/± (\d+) min/)?.[1];
+  const action = detail.charAt(0).toUpperCase() + detail.slice(1);
+  const quand = recurrence === "weekend" ? "Le week-end" : "En semaine";
+  const horaire = `${String(heureH).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  return { titre: action, horaire, quand, marge: marge == null ? null : Number(marge) };
+}
+
 export function resume(texte: string) {
   const phrase = texte.split(/(?<=\.)\s/)[0] ?? texte;
   return phrase.length > 220 ? `${phrase.slice(0, 217)}…` : phrase;

@@ -1,6 +1,6 @@
 import { Scatter, ScatterChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Equipement, Occupant, Plan } from "../types";
-import { decrireAction, demandeHumaine, estSimulation, heure, libelleSource, libelleStatut, lireMesures, resume } from "../format";
+import { decrireAction, demandeHumaine, estSimulation, heure, libelleSource, libelleStatut, lireMesures, raisonPlan, resume, titrePlan } from "../format";
 
 const TON_STATUT: Record<string, string> = {
   propose: "warn",
@@ -10,9 +10,10 @@ const TON_STATUT: Record<string, string> = {
 };
 
 export function DecisionCard({
-  plan, occupants, equipements = [], occupe, figee = false, onAccepter, onRefuser, onAnnuler, onArbitrage, onReglages,
+  plan, occupants, equipements = [], occupe, figee = false, imbriquee = false, onAccepter, onRefuser, onAnnuler, onArbitrage, onReglages,
 }: {
   plan: Plan;
+  imbriquee?: boolean;
   occupants: Occupant[];
   equipements?: Equipement[];
   occupe: boolean;
@@ -31,21 +32,25 @@ export function DecisionCard({
   const ton = simulation ? "" : TON_STATUT[plan.statut] ?? "";
   const nom = (id: string) => equipements.find((e) => e.id === id)?.nom;
   const executable = !simulation && !figee;
+  const titre = titrePlan(plan);
+  const raison = resume(raisonPlan(plan));
   return (
-    <article className={`carte decision ${ton}`}>
-      <div className="puces">
-        <span className={`pilule ${ton}`}>{simulation ? "Essai" : libelleStatut(plan.statut)}</span>
-        <span className="pilule">{libelleSource(plan.source)}</span>
-        {simulation && <span className="pilule">Simulation · non exécutoire</span>}
-        {irrealisable && <span className="pilule danger">Irréalisable</span>}
-        {sensible && !irrealisable && <span className="pilule warn">Risque de budget</span>}
-        <span className="muted petit">{heure(plan.cree_le)}</span>
-      </div>
-      <h2>{plan.intention?.texte_source || resume(plan.trace?.raison || "Décision sans objectif textuel")}</h2>
-      <p>{resume(plan.trace?.raison || "Aucune raison calculée.")}</p>
+    <article className={`${imbriquee ? "imbriquee" : "carte"} decision ${ton}`}>
+      {!imbriquee && (
+        <div className="puces">
+          <span className={`pilule ${ton}`}>{simulation ? "Essai" : libelleStatut(plan.statut)}</span>
+          <span className="pilule">{libelleSource(plan.source)}</span>
+          {simulation && <span className="pilule">Simulation · non exécutoire</span>}
+          {irrealisable && <span className="pilule danger">Irréalisable</span>}
+          {sensible && !irrealisable && <span className="pilule warn">Risque de budget</span>}
+          <span className="muted petit">{heure(plan.cree_le)}</span>
+        </div>
+      )}
+      {!imbriquee && <h2>{titre}</h2>}
+      {raison !== titre && <p>{raison}</p>}
       {(mesures?.kwh_24h != null || risque != null || mesures?.incertitude_kwh || mesures?.ecart_c != null) && (
         <div className="kpis">
-          {mesures?.kwh_24h != null && <div className="kpi"><span>Consommation 24 h</span><strong>{mesures.kwh_24h} kWh</strong></div>}
+          {mesures?.kwh_24h != null && <div className="kpi"><span>Ce plan sur 24 h glissantes</span><strong>{mesures.kwh_24h} kWh</strong></div>}
           {mesures?.incertitude_kwh && <div className="kpi"><span>Intervalle</span><strong>{mesures.incertitude_kwh[0]} – {mesures.incertitude_kwh[1]} kWh</strong></div>}
           {risque != null && <div className={`kpi ${sensible ? "warn" : ""}`}><span>Risque de dépasser le budget</span><strong>{Math.round(risque * 100)} %</strong></div>}
           {mesures?.ecart_c != null && <div className="kpi"><span>Écart moyen de confort</span><strong>{mesures.ecart_c} °C</strong></div>}
@@ -60,7 +65,7 @@ export function DecisionCard({
       {mesures?.contrefactuel && <p className="muted">{mesures.contrefactuel}</p>}
       {plan.actions.length > 0 && (
         <>
-          <h3>{simulation ? "Ce qui serait fait" : plan.statut === "en_cours" ? "Ce qui est fait" : demandeHumaine(plan) ? "Ce qui serait fait après accord" : "Actions du plan"}</h3>
+          <h3>{simulation ? "Ce qui serait fait" : plan.statut === "en_cours" ? "Ce qui est fait" : plan.statut === "arbitrage" ? "Déjà envoyé, sans toucher au chauffage" : demandeHumaine(plan) ? "Ce qui serait fait après accord" : "Actions du plan"}</h3>
           <ul className="liste">
             {plan.actions.map((action, index) => (
               <li key={`${action.equipement_id}-${index}`}>{decrireAction({ ...action, equipement_nom: action.equipement_nom || nom(action.equipement_id) })}</li>
@@ -117,7 +122,7 @@ export function DecisionCard({
           {plan.statut === "arbitrage" && onAnnuler && <button type="button" className="second" disabled={occupe} onClick={onAnnuler}>Annuler l'arbitrage</button>}
         </div>
       )}
-      {simulation && <p className="muted">Simulation : aucune commande MQTT n'est envoyée et aucune exécution n'est proposée.</p>}
+      {simulation && <p className="muted">Simulation : aucun équipement ne sera modifié et aucune exécution n'est proposée.</p>}
     </article>
   );
 }
