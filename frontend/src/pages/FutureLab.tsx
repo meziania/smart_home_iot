@@ -1,82 +1,129 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Etat, Scenario } from "../types";
 import { calculerFutur } from "../api";
+import { consigneReglable, heure, temperatureZone } from "../format";
 import { ForecastChart } from "../components/ForecastChart";
+import { MetricCard } from "../components/MetricCard";
 
-export function FutureLab({ etat, piece, onPiece }: { etat: Etat; piece: string; onPiece: (id: string) => void }) {
-  const [consigne, setConsigne] = useState(21);
+const CIBLE_PAR_DEFAUT = 21;
+
+function differences(a: Scenario, b: Scenario) {
+  const ecarts: string[] = [];
+  if (a.zone !== b.zone) ecarts.push("pièce");
+  if (a.budget_kwh !== b.budget_kwh) ecarts.push("budget");
+  if (a.deja_kwh !== b.deja_kwh) ecarts.push("kWh déjà comptés");
+  if (a.lave_allume !== b.lave_allume) ecarts.push("état du lave-vaisselle");
+  if (a.temperature_zone != null && b.temperature_zone != null && Math.abs(a.temperature_zone - b.temperature_zone) > 0.2) ecarts.push("température de départ");
+  if (Math.abs((a.resultat.exterieur_c - a.delta) - (b.resultat.exterieur_c - b.delta)) > 0.1) ecarts.push("météo de base");
+  return ecarts;
+}
+
+export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; piece: string; horsLigne: boolean; onPiece: (id: string) => void }) {
+  const [consigne, setConsigne] = useState(CIBLE_PAR_DEFAUT);
   const [lave, setLave] = useState(false);
   const [delta, setDelta] = useState(0);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [erreur, setErreur] = useState("");
   const [occupe, setOccupe] = useState(false);
+  const enVol = useRef(false);
+  const reglable = consigneReglable(etat.equipements, piece);
+  const laveAllume = etat.equipements.some((e) => e.deferrable && Number(e.etat.power || 0) >= 1);
   const courant = scenarios[0];
-  const perime = courant != null && (courant.zone !== piece || courant.consigne !== consigne || courant.delta !== delta || courant.lave !== lave);
+  const perime = courant != null && (courant.zone !== piece || (reglable && courant.consigne !== consigne) || courant.delta !== delta || courant.lave !== lave);
+  const nomZone = (id: string) => etat.zones.find((zone) => zone.id === id)?.nom ?? id;
+
   const essayer = async () => {
-    if (occupe) return;
+    if (enVol.current || horsLigne) return;
+    enVol.current = true;
     setOccupe(true);
     setErreur("");
+    const cible = reglable ? consigne : CIBLE_PAR_DEFAUT;
+    const depart = {
+      calcule_le: new Date().toISOString(),
+      horloge: etat.clock.iso,
+      budget_kwh: etat.maison.budget_kwh,
+      deja_kwh: etat.prevision.deja_kwh ?? etat.maison.deja_kwh ?? null,
+      temperature_zone: temperatureZone(etat.equipements, piece),
+      lave_allume: laveAllume,
+    };
     try {
-      const resultat = await calculerFutur({ zone_id: piece, consigne, lave, delta_exterieur: delta });
-      setScenarios((liste) => [{ id: crypto.randomUUID(), zone: piece, consigne, delta, lave, resultat }, ...liste].slice(0, 4));
+      const resultat = await calculerFutur({ zone_id: piece, consigne: cible, lave, delta_exterieur: delta });
+      setScenarios((liste) => [{ id: crypto.randomUUID(), zone: piece, consigne: reglable ? consigne : null, delta, lave, resultat, ...depart }, ...liste].slice(0, 4));
     } catch (exc) {
-      setErreur(exc instanceof Error ? exc.message : "Le calcul a échoué.");
+      setErreur(`Échec du calcul : ${exc instanceof Error ? exc.message : "le service n'a pas répondu"}. Aucun scénario ajouté.`);
     } finally {
+      enVol.current = false;
       setOccupe(false);
     }
   };
+
   const barres = Object.entries(courant?.resultat.par_appareil ?? {}).map(([id, kwh]) => ({
     nom: etat.equipements.find((item) => item.id === id)?.nom ?? id,
     kwh,
   }));
+  const ecarts = courant ? [...new Set(scenarios.slice(1).flatMap((s) => differences(courant, s)))] : [];
+
   return (
     <section className="page">
       <h1>Future Lab</h1>
-      <p className="annonce warn">Mode expérimental. Aucune commande MQTT n'est envoyée. Le résultat décrit une consommation future simulée, distincte des kilowattheures déjà comptés.</p>
+      <p className="annonce warn">Mode expérimental. Horizon simulé de 24 h. Aucune commande MQTT n'est envoyée. Le résultat décrit une consommation future simulée, distincte des kilowattheures déjà comptés.</p>
       <div className="deux">
         <article className="carte">
           <h2>Configuration</h2>
-          <div className="puces">
+          <div className="puces" role="group" aria-label="Pièce">
             {etat.zones.map((zone) => (
-              <button key={zone.id} type="button" className={piece === zone.id ? "action" : "second"} onClick={() => onPiece(zone.id)}>{zone.nom}</button>
+              <button key={zone.id} type="button" className={piece === zone.id ? "action" : "second"} aria-pressed={piece === zone.id} onClick={() => onPiece(zone.id)}>{zone.nom}</button>
             ))}
           </div>
-          <p>Consigne de la pièce</p>
-          <div className="puces">
+          <h3>Consigne de la pièce</h3>
+          <div className="puces" role="group" aria-label="Consigne">
             {[19, 20, 21, 22, 23].map((valeur) => (
-              <button key={valeur} type="button" className={consigne === valeur ? "action" : "second"} onClick={() => setConsigne(valeur)}>{valeur} °C</button>
+              <button key={valeur} type="button" className={reglable && consigne === valeur ? "action" : "second"} aria-pressed={reglable && consigne === valeur} disabled={!reglable} onClick={() => setConsigne(valeur)}>{valeur} °C</button>
             ))}
           </div>
-          <label><input type="checkbox" checked={lave} onChange={(event) => setLave(event.target.checked)} /> Inclure un cycle du lave-vaisselle s'il est déjà allumé</label>
+          {!reglable && <p className="warn petit">Aucun équipement de {nomZone(piece)} ne règle une consigne. La simulation garde {CIBLE_PAR_DEFAUT} °C comme cible de confort, sans action thermique.</p>}
+          <label className="case"><input type="checkbox" checked={lave} onChange={(event) => setLave(event.target.checked)} /> Laisser tourner le lave-vaisselle</label>
+          <p className="muted petit">{laveAllume ? "Le lave-vaisselle est allumé maintenant. Décoché, la simulation l'éteint." : "Le lave-vaisselle est éteint maintenant : cette case ne change rien au résultat."}</p>
           <label>Variation météo {delta > 0 ? `+${delta}` : delta} °C
             <input type="range" min={-4} max={4} step={1} value={delta} aria-label="Variation météo" onChange={(event) => setDelta(Number(event.target.value))} />
           </label>
-          <button type="button" className="action" disabled={occupe} onClick={essayer}>{occupe ? "Calcul…" : "Calculer ce futur"}</button>
+          <button type="button" className="action" disabled={occupe || horsLigne} onClick={essayer}>{occupe ? "Calcul…" : "Calculer ce futur"}</button>
+          {horsLigne && <p className="warn petit">Hors ligne : le calcul demande le service local.</p>}
           {erreur && <p className="danger" role="alert">{erreur}</p>}
         </article>
         <article className="carte">
           <h2>Résultat</h2>
           {!courant && <p className="muted">Aucun scénario calculé dans cette session.</p>}
-          {courant && perime && <p className="warn">Les réglages ont changé. Le résultat affiché doit être recalculé.</p>}
+          {courant && perime && <p className="warn">Les réglages ont changé. Le résultat affiché correspond au scénario précédent.</p>}
           {courant && (
             <>
-              <p>Déjà compté aujourd'hui : {etat.prevision.deja_kwh ?? etat.maison.deja_kwh ?? "inconnu"} kWh. Consommation future estimée : {courant.resultat.kwh} kWh.</p>
-              <p>Marge sur le budget restant : {courant.resultat.marge_kwh} kWh. Extérieur utilisé : {courant.resultat.exterieur_c} °C.</p>
-              <p>{courant.resultat.respecte_budget ? "Ce scénario reste dans le budget restant." : "Ce scénario dépasse le budget restant."}</p>
-              <p className="muted">Inconfort {courant.resultat.inconfort_ch ?? "inconnu"} °C·h. MQTT : {courant.resultat.mqtt ? "une commande serait partie" : "aucune commande"}.</p>
+              <p className="muted petit">
+                {nomZone(courant.zone)} · {courant.consigne == null ? "sans consigne réglable" : `consigne ${courant.consigne} °C`} · calculé à {heure(courant.calcule_le)} (horloge maison {heure(courant.horloge)}).
+                Départ : {courant.deja_kwh ?? "inconnu"} kWh déjà comptés sur {courant.budget_kwh} kWh, air {courant.temperature_zone == null ? "non mesuré" : `${courant.temperature_zone.toFixed(1)} °C`}, lave-vaisselle {courant.lave_allume ? "allumé" : "éteint"}.
+              </p>
+              <div className="metrics compact">
+                <MetricCard label="kWh futurs (24 h)" valeur={`${courant.resultat.kwh} kWh`} />
+                <MetricCard label="Marge sur le budget restant" valeur={`${courant.resultat.marge_kwh} kWh`} detail={courant.resultat.respecte_budget ? "Dans le budget" : "Dépasse le budget"} />
+                <MetricCard label="Inconfort" valeur={courant.resultat.inconfort_ch == null ? "inconnu" : `${courant.resultat.inconfort_ch} °C·h`} />
+                <MetricCard label="Extérieur utilisé" valeur={`${courant.resultat.exterieur_c} °C`} detail={`Météo de base ${(courant.resultat.exterieur_c - courant.delta).toFixed(1)} °C`} />
+              </div>
+              <p className="muted petit">MQTT : {courant.resultat.mqtt ? "une commande serait partie" : "aucune commande"}.</p>
               {barres.length > 0 && (
-                <div className="graphique">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={barres}>
-                      <CartesianGrid stroke="var(--ligne)" />
-                      <XAxis dataKey="nom" tick={{ fontSize: 11, fill: "var(--muted)" }} interval={0} />
-                      <YAxis tick={{ fontSize: 11, fill: "var(--muted)" }} />
-                      <Tooltip />
-                      <Bar dataKey="kwh" name="kWh futurs" fill="#39BBA5" radius={4} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <figure>
+                  <figcaption className="muted petit">kWh futurs par appareil sur 24 h simulées.</figcaption>
+                  <div className="graphique">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={barres}>
+                        <CartesianGrid stroke="var(--ligne)" />
+                        <XAxis dataKey="nom" tick={{ fontSize: 11, fill: "var(--muted)" }} interval={0} />
+                        <YAxis tick={{ fontSize: 11, fill: "var(--muted)" }} />
+                        <Tooltip />
+                        <Bar dataKey="kwh" name="kWh futurs" fill="#39BBA5" radius={4} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </figure>
               )}
               {courant.resultat.courbe && (
                 <ForecastChart points={courant.resultat.courbe} titre="Trajectoire simulée" note={courant.resultat.portee || "Température du salon et kWh cumulés sur l'horizon simulé."} />
@@ -86,16 +133,20 @@ export function FutureLab({ etat, piece, onPiece }: { etat: Etat; piece: string;
         </article>
       </div>
       {scenarios.length > 1 && (
-        <div className="comparer">
-          {scenarios.map((scenario) => (
-            <article key={scenario.id} className="carte">
-              <h2>{etat.zones.find((zone) => zone.id === scenario.zone)?.nom} · {scenario.consigne} °C</h2>
-              <p>{scenario.resultat.kwh} kWh futurs · marge {scenario.resultat.marge_kwh}</p>
-              <p className="muted">Météo {scenario.delta > 0 ? `+${scenario.delta}` : scenario.delta} °C · lave-vaisselle {scenario.lave ? "inclus" : "exclu"}.</p>
-            </article>
-          ))}
-          <p className="muted">Ces cartes se comparent directement seulement lorsqu'elles partagent la même pièce et la même variation météo.</p>
-        </div>
+        <>
+          <h2>Comparaison</h2>
+          {ecarts.length > 0 && <p className="annonce warn">Conditions de départ différentes ({ecarts.join(", ")}). La comparaison directe n'est pas équitable.</p>}
+          <div className="comparer">
+            {scenarios.map((scenario, index) => (
+              <article key={scenario.id} className={`carte ${index === 0 ? "choix actif" : ""}`}>
+                <h3>{nomZone(scenario.zone)} · {scenario.consigne == null ? "sans consigne" : `${scenario.consigne} °C`}</h3>
+                <p><strong>{scenario.resultat.kwh} kWh</strong> futurs · marge {scenario.resultat.marge_kwh} kWh</p>
+                <p className="muted petit">Inconfort {scenario.resultat.inconfort_ch ?? "inconnu"} °C·h · météo {scenario.delta > 0 ? `+${scenario.delta}` : scenario.delta} °C · lave-vaisselle {scenario.lave ? "laissé" : "coupé si allumé"}.</p>
+                <p className="muted petit">Calculé à {heure(scenario.calcule_le)} · départ {scenario.deja_kwh ?? "?"} / {scenario.budget_kwh} kWh.</p>
+              </article>
+            ))}
+          </div>
+        </>
       )}
     </section>
   );

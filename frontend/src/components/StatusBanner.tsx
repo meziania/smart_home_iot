@@ -1,6 +1,6 @@
-export function StatusBanner({ ton = "info", titre, texte }: { ton?: "info" | "warn" | "danger"; titre?: string; texte: string }) {
+export function StatusBanner({ ton = "info", titre, texte }: { ton?: "info" | "ok" | "warn" | "danger"; titre?: string; texte: string }) {
   return (
-    <p className={`annonce ${ton === "danger" ? "danger" : ""} ${ton === "warn" ? "warn" : ""}`} role={ton === "danger" ? "alert" : "status"}>
+    <p className={`annonce ${ton}`} role={ton === "danger" ? "alert" : "status"}>
       {titre && <strong>{titre}. </strong>}
       {texte}
     </p>

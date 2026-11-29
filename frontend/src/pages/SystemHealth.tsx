@@ -1,7 +1,7 @@
-import type { Etat } from "../types";
+import type { Agir, Etat } from "../types";
 import { lireMesures } from "../format";
 
-export function SystemHealth({ etat, occupe, onAgir }: { etat: Etat; occupe: boolean; onAgir: (chemin: string, methode: string, corps?: unknown) => void }) {
+export function SystemHealth({ etat, occupe, onAgir }: { etat: Etat; occupe: boolean; onAgir: Agir }) {
   const plan = etat.plans.find((item) => lireMesures(item)?.temps_ms != null);
   const mesures = lireMesures(plan);
   const materiel = etat.equipements.some((item) => item.origine === "esp32");
@@ -37,7 +37,7 @@ export function SystemHealth({ etat, occupe, onAgir }: { etat: Etat; occupe: boo
               <tr key={equipement.id}>
                 <td>{equipement.nom}</td>
                 <td>{equipement.zone_id}</td>
-                <td>{equipement.joignable ? "joint" : "muet"}</td>
+                <td>{equipement.joignable ? "En ligne" : "Indisponible"}</td>
                 <td>{equipement.origine === "esp32" ? "Annonce logicielle ESP32" : "Catalogue simulé"}</td>
               </tr>
             ))}
@@ -55,17 +55,17 @@ export function SystemHealth({ etat, occupe, onAgir }: { etat: Etat; occupe: boo
         <p className="muted">Ces boutons injectent des messages. Ils ne branchent pas une carte réelle.</p>
         {etat.occupants.map((occupant) => (
           <label key={occupant.id}>{occupant.nom}
-            <select value={occupant.zone_id ?? ""} disabled={occupe} onChange={(event) => onAgir(`/api/occupants/${occupant.id}/presence`, "POST", { zone_id: event.target.value || null })}>
+            <select value={occupant.zone_id ?? ""} disabled={occupe} onChange={(event) => onAgir(`/api/occupants/${occupant.id}/presence`, "POST", { zone_id: event.target.value || null }, `Présence de ${occupant.nom} simulée.`)}>
               <option value="">Absent</option>
               {etat.zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.nom}</option>)}
             </select>
           </label>
         ))}
         <div className="puces">
-          <button type="button" className="second" disabled={occupe} onClick={() => onAgir("/api/horloge", "POST", { mode: "acceleree", iso: "2026-11-24T07:39:00" })}>Horloge de démonstration 7 h 39</button>
-          <button type="button" className="second" disabled={occupe} onClick={() => onAgir("/api/lab/annoncer", "POST")}>Simuler l'annonce d'un ESP32</button>
-          <button type="button" className="second" disabled={occupe} onClick={() => onAgir("/api/lab/inject", "POST", { equipement_id: "cuisine-fuite", etat: { leak: 1 } })}>Injecter une fuite</button>
-          <button type="button" className="second" disabled={occupe} onClick={() => onAgir("/api/lab/inject", "POST", { equipement_id: "cuisine-fuite", etat: { leak: 0 } })}>Écarter la fuite</button>
+          <button type="button" className="second" disabled={occupe} onClick={() => onAgir("/api/horloge", "POST", { mode: "acceleree", iso: "2026-11-24T07:39:00" }, "Horloge de démonstration réglée à 7 h 39.")}>Horloge de démonstration 7 h 39</button>
+          <button type="button" className="second" disabled={occupe} onClick={() => onAgir("/api/lab/annoncer", "POST", undefined, "Annonce ESP32 simulée publiée.")}>Simuler l'annonce d'un ESP32</button>
+          <button type="button" className="second" disabled={occupe} onClick={() => onAgir("/api/lab/inject", "POST", { equipement_id: "cuisine-fuite", etat: { leak: 1 } }, "Fuite simulée injectée.")}>Injecter une fuite</button>
+          <button type="button" className="second" disabled={occupe} onClick={() => onAgir("/api/lab/inject", "POST", { equipement_id: "cuisine-fuite", etat: { leak: 0 } }, "Fuite simulée écartée.")}>Écarter la fuite</button>
         </div>
       </article>
     </section>

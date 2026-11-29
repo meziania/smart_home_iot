@@ -61,6 +61,7 @@ export type Mesures = {
   violation_budget_kwh?: number;
   kwh_24h?: number;
   ecart_c?: number;
+  reports?: { equipement_id: string; capacite: string; valeur: number; quand: string }[];
 };
 
 export type Prevision = {
@@ -109,6 +110,8 @@ export type Etat = {
 export type Vue = "accueil" | "assistant" | "jumeau" | "futurs" | "decisions" | "memoire" | "reglages" | "sante";
 export type Espace = "resident" | "ingenieur";
 export type Humeur = "calme" | "attente" | "arbitrage" | "alerte";
+export type Lien = "connexion" | "connecte" | "hors_ligne";
+export type Agir = (chemin: string, methode: string, corps?: unknown, succes?: string) => Promise<unknown>;
 
 export type ReponseAssistant = {
   genre: string;
@@ -141,8 +144,14 @@ export type Futur = {
 export type Scenario = {
   id: string;
   zone: string;
-  consigne: number;
+  consigne: number | null;
   delta: number;
   lave: boolean;
   resultat: Futur;
+  calcule_le: string;
+  horloge: string;
+  budget_kwh: number;
+  deja_kwh: number | null;
+  temperature_zone: number | null;
+  lave_allume: boolean;
 };

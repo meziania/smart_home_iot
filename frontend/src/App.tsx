@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import "./App.css";
 import { SOCKET, chargerEtat, demanderAssistant, envoyer } from "./api";
 import { AppShell } from "./components/AppShell";
@@ -11,8 +11,8 @@ import { Memory } from "./pages/Memory";
 import { Overview } from "./pages/Overview";
 import { Settings } from "./pages/Settings";
 import { SystemHealth } from "./pages/SystemHealth";
-import type { Bulle, Espace, Etat, Humeur, Vue } from "./types";
-import { heure } from "./format";
+import type { Bulle, Espace, Etat, Humeur, Lien, Vue } from "./types";
+import { demandeHumaine, heure } from "./format";
 
 type Reco = {
   lang: string;
@@ -23,14 +23,19 @@ type Reco = {
   onend: (() => void) | null;
 };
 
+type Retour = { ton: "ok" | "danger"; texte: string } | null;
+
+const HORS_LIGNE = "Le copilote est injoignable. Rien n'a été envoyé.";
+
 export default function App() {
   const [etat, setEtat] = useState<Etat | null>(null);
   const [vue, setVue] = useState<Vue>("accueil");
   const [espace, setEspace] = useState<Espace>("resident");
   const [texte, setTexte] = useState("");
   const [bulles, setBulles] = useState<Bulle[]>([]);
-  const [erreur, setErreur] = useState("");
-  const [offline, setOffline] = useState(false);
+  const [retour, setRetour] = useState<Retour>(null);
+  const [lien, setLien] = useState<Lien>("connexion");
+  const [majLe, setMajLe] = useState<Date | null>(null);
   const [piece, setPiece] = useState("salon");
   const [occupe, setOccupe] = useState(false);
   const [plus, setPlus] = useState(false);
@@ -42,6 +47,19 @@ export default function App() {
     return stocke;
   });
   const reco = useRef<Reco | null>(null);
+  const enVol = useRef(false);
+  const minuteur = useRef<number | undefined>(undefined);
+
+  const recevoir = useCallback((photo: Etat) => {
+    setEtat(photo);
+    setLien("connecte");
+    setMajLe(new Date());
+  }, []);
+
+  const rafraichir = useCallback(async () => {
+    try { recevoir(await chargerEtat()); }
+    catch { setLien("hors_ligne"); }
+  }, [recevoir]);
 
   useEffect(() => {
     let socket: WebSocket | null = null;
@@ -49,8 +67,8 @@ export default function App() {
     const charger = async () => {
       try {
         const photo = await chargerEtat();
-        if (!arret) { setEtat(photo); setOffline(false); }
-      } catch { if (!arret) setOffline(true); }
+        if (!arret) recevoir(photo);
+      } catch { if (!arret) setLien("hors_ligne"); }
     };
     charger();
     const intervalle = window.setInterval(charger, 4000);
@@ -58,40 +76,62 @@ export default function App() {
       socket = new WebSocket(SOCKET);
       socket.onmessage = (event) => {
         const message = JSON.parse(event.data);
-        if (message.etat) { setEtat(message.etat); setOffline(false); }
+        if (message.etat && !arret) recevoir(message.etat);
       };
       socket.onclose = () => { if (!arret) window.setTimeout(brancher, 1500); };
     };
     brancher();
     return () => { arret = true; window.clearInterval(intervalle); socket?.close(); };
-  }, []);
+  }, [recevoir]);
 
-  const agir = async (chemin: string, methode: string, corps?: unknown) => {
-    if (occupe) return null;
+  const annoncer = (valeur: Retour) => {
+    window.clearTimeout(minuteur.current);
+    setRetour(valeur);
+    if (valeur?.ton === "ok") minuteur.current = window.setTimeout(() => setRetour(null), 5000);
+  };
+
+  const agir = async (chemin: string, methode: string, corps?: unknown, succes?: string) => {
+    if (enVol.current) return null;
+    if (lien !== "connecte") { annoncer({ ton: "danger", texte: HORS_LIGNE }); return null; }
+    enVol.current = true;
     setOccupe(true);
-    setErreur("");
-    try { return await envoyer(chemin, methode, corps); }
-    catch (exc) {
-      setErreur(exc instanceof Error ? exc.message : "Erreur");
+    annoncer(null);
+    try {
+      const data = await envoyer(chemin, methode, corps);
+      if (succes) annoncer({ ton: "ok", texte: succes });
+      await rafraichir();
+      return data;
+    } catch (exc) {
+      annoncer({ ton: "danger", texte: `Échec : ${exc instanceof Error ? exc.message : "la requête n'a pas abouti"}. Rien n'a changé côté maison.` });
+      await rafraichir();
       return null;
-    } finally { setOccupe(false); }
+    } finally {
+      enVol.current = false;
+      setOccupe(false);
+    }
   };
 
   const parler = async (event?: FormEvent) => {
     event?.preventDefault();
     const phrase = texte.trim();
-    if (!phrase || occupe) return;
+    if (!phrase || enVol.current) return;
+    if (lien !== "connecte") { annoncer({ ton: "danger", texte: HORS_LIGNE }); return; }
+    enVol.current = true;
     setTexte("");
     setBulles((liste) => [...liste, { role: "moi", texte: phrase }]);
     setOccupe(true);
-    setErreur("");
+    annoncer(null);
     try {
       const reponse = await demanderAssistant(phrase);
       setBulles((liste) => [...liste, { role: "nura", texte: reponse.texte, genre: reponse.genre, plan: reponse.plan, prevision: reponse.prevision }]);
       if (lire && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(reponse.texte));
+      await rafraichir();
     } catch (exc) {
-      setErreur(exc instanceof Error ? exc.message : "L'assistant n'a pas répondu.");
-    } finally { setOccupe(false); }
+      setBulles((liste) => [...liste, { role: "nura", texte: `Pas de réponse : ${exc instanceof Error ? exc.message : "l'assistant n'a pas répondu"}. Aucune commande n'a été envoyée.`, genre: "erreur" }]);
+    } finally {
+      enVol.current = false;
+      setOccupe(false);
+    }
   };
 
   const ecouter = () => {
@@ -116,22 +156,29 @@ export default function App() {
     setTheme(suivant);
   };
 
-  const attente = etat?.plans.filter((plan) => plan.statut === "propose" || plan.statut === "arbitrage").length ?? 0;
+  const changerEspace = () => {
+    const suivant = espace === "resident" ? "ingenieur" : "resident";
+    setEspace(suivant);
+    setPlus(false);
+    setVue(suivant === "ingenieur" ? "sante" : "accueil");
+  };
+
+  const enLigne = lien === "connecte";
+  const bloque = occupe || !enLigne;
+  const attente = etat?.plans.filter(demandeHumaine).length ?? 0;
   const humeur: Humeur = etat?.contraintes.length ? "alerte" : attente ? "arbitrage" : occupe ? "attente" : "calme";
   const sourceMaison = etat?.equipements.some((item) => item.origine === "esp32") ? "Banc · annonce ESP32" : "Banc simulé";
+  const majTexte = majLe ? majLe.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : null;
 
   return (
     <AppShell
       espace={espace}
       vue={vue}
       humeur={humeur}
-      onVue={(suivante) => { setErreur(""); setVue(suivante); if (espace === "resident" && suivante === "sante") setEspace("ingenieur"); }}
-      onEspace={() => {
-        const suivant = espace === "resident" ? "ingenieur" : "resident";
-        setEspace(suivant);
-        setVue(suivant === "ingenieur" ? "sante" : "accueil");
-      }}
-      offline={offline}
+      onVue={(suivante) => { annoncer(null); setVue(suivante); }}
+      onEspace={changerEspace}
+      lien={lien}
+      majLe={majTexte}
       autonomie={etat?.autonomie || "copilote"}
       attente={attente}
       sourceMaison={sourceMaison}
@@ -139,22 +186,28 @@ export default function App() {
       plus={plus}
       onPlus={() => setPlus((valeur) => !valeur)}
     >
-      {offline && <StatusBanner ton="danger" titre="Hors ligne" texte="Le copilote ne répond pas. Les commandes sont suspendues." />}
-      {erreur && <StatusBanner ton="danger" texte={erreur} />}
-      {!etat && !offline && <p className="page muted">Connexion à la maison…</p>}
+      {lien === "hors_ligne" && (
+        <StatusBanner
+          ton="danger"
+          titre="Hors ligne"
+          texte={etat ? `Les données affichées datent de ${majTexte}. Elles ne sont plus mises à jour et les commandes sont suspendues.` : "Le copilote ne répond pas sur 127.0.0.1:8000. Lancez le service puis attendez la reconnexion."}
+        />
+      )}
+      {retour && <StatusBanner ton={retour.ton} texte={retour.texte} />}
+      {!etat && lien === "connexion" && <p className="page muted" role="status">Connexion à la maison…</p>}
       {etat && etat.contraintes.length > 0 && <StatusBanner ton="danger" titre="Garde active" texte="Cette protection ne dépend pas du niveau d'autonomie." />}
       {etat && vue === "accueil" && (
-        <Overview etat={etat} piece={piece} texte={texte} occupe={occupe} onPiece={setPiece} onTexte={setTexte} onMaison={() => setVue("jumeau")} onDecision={() => setVue("decisions")} onEnvoyer={(event) => { setVue("assistant"); parler(event); }} />
+        <Overview etat={etat} piece={piece} texte={texte} occupe={bloque} onPiece={setPiece} onTexte={setTexte} onMaison={() => setVue("jumeau")} onDecision={() => setVue("decisions")} onEnvoyer={(event) => { setVue("assistant"); parler(event); }} />
       )}
       {etat && vue === "assistant" && (
-        <Assistant bulles={bulles} texte={texte} occupe={occupe} humeur={humeur} voix={voix} lire={lire} etat={etat} onTexte={setTexte} onParler={parler} onEcouter={ecouter} onLire={() => setLire((valeur) => !valeur)} onDecision={agir} />
+        <Assistant bulles={bulles} texte={texte} occupe={occupe} bloque={bloque} humeur={humeur} voix={voix} lire={lire} etat={etat} onTexte={setTexte} onParler={parler} onEcouter={ecouter} onLire={() => setLire((valeur) => !valeur)} onAgir={agir} />
       )}
-      {etat && vue === "jumeau" && <DigitalTwin etat={etat} piece={piece} onPiece={setPiece} />}
-      {etat && vue === "futurs" && <FutureLab etat={etat} piece={piece} onPiece={setPiece} />}
-      {etat && vue === "decisions" && <Decisions etat={etat} occupe={occupe} onAgir={agir} />}
-      {etat && vue === "memoire" && <Memory etat={etat} occupe={occupe} onAgir={agir} />}
-      {etat && vue === "reglages" && <Settings etat={etat} occupe={occupe} theme={theme} onTheme={basculerTheme} onAgir={agir} />}
-      {etat && vue === "sante" && <SystemHealth etat={etat} occupe={occupe} onAgir={agir} />}
+      {etat && vue === "jumeau" && <DigitalTwin etat={etat} piece={piece} espace={espace} onPiece={setPiece} />}
+      {etat && vue === "futurs" && <FutureLab etat={etat} piece={piece} horsLigne={!enLigne} onPiece={setPiece} />}
+      {etat && vue === "decisions" && <Decisions etat={etat} occupe={bloque} onAgir={agir} onReglages={() => setVue("reglages")} />}
+      {etat && vue === "memoire" && <Memory etat={etat} occupe={bloque} onAgir={agir} />}
+      {etat && vue === "reglages" && <Settings etat={etat} occupe={bloque} theme={theme} onTheme={basculerTheme} onAgir={agir} />}
+      {etat && vue === "sante" && <SystemHealth etat={etat} occupe={bloque} onAgir={agir} />}
     </AppShell>
   );
 }

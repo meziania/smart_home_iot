@@ -447,6 +447,11 @@ class Nura:
     def maj_contraintes(self, budget_kwh: float | None, regle: str | None, heures: str | None, poids: dict | None = None) -> dict:
         if regle is not None and regle not in {"demander", "compromis"}:
             raise ValueError("Règle d'arbitrage inconnue.")
+        if budget_kwh is not None and not (math.isfinite(budget_kwh) and 0 < budget_kwh <= 100):
+            raise ValueError("Le budget doit être un nombre de kWh strictement positif, au plus 100.")
+        for cle, valeur in (poids or {}).items():
+            if valeur is not None and not (math.isfinite(valeur) and 0 <= valeur <= 1):
+                raise ValueError(f"{cle} doit être compris entre 0 et 1.")
         champs = {"budget_kwh": budget_kwh, "regle_arbitrage": regle, "heures_calmes": heures}
         if poids:
             champs.update(poids)

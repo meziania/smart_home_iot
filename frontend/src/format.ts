@@ -1,4 +1,4 @@
-import type { Equipement, Mesures, Occupant, Plan } from "./types";
+import type { ActionPlan, Equipement, Mesures, Occupant, Plan } from "./types";
 
 export function heure(iso: string) {
   const date = new Date(iso);
@@ -20,8 +20,32 @@ export function wattsZone(equipements: Equipement[], zone: string) {
   return equipements.filter((e) => e.zone_id === zone).reduce((somme, e) => somme + Number(e.etat.power_w || 0), 0);
 }
 
-export function presentCertain(occupant: Occupant) {
+export function consigneReglable(equipements: Equipement[], zone: string) {
+  return equipements.some((e) => e.zone_id === zone && e.capacites.some((c) => c.nom === "setpoint" && c.commandable));
+}
+
+export function presenceProbable(occupant: Occupant) {
   return occupant.present && (occupant.probabilite || 0) >= 0.45 && Boolean(occupant.zone_id);
+}
+
+export function presenceIncertaine(occupant: Occupant) {
+  return !presenceProbable(occupant) && Boolean(occupant.zone_id) && (occupant.probabilite || 0) > 0.2;
+}
+
+export function libellePresence(occupant: Occupant, zones: { id: string; nom: string }[]) {
+  const piece = zones.find((zone) => zone.id === occupant.zone_id)?.nom ?? occupant.zone_id;
+  const p = pourcentage(occupant.probabilite || 0);
+  if (presenceProbable(occupant)) return `Présence probable · ${piece} · ${p} estimé`;
+  if (presenceIncertaine(occupant)) return `Présence incertaine · ${piece} · ${p} estimé`;
+  return `Absence probable · ${p} estimé`;
+}
+
+export function estSimulation(plan: Plan) {
+  return plan.source === "simulation";
+}
+
+export function demandeHumaine(plan: Plan) {
+  return !estSimulation(plan) && (plan.statut === "propose" || plan.statut === "arbitrage");
 }
 
 export function libelleStatut(statut: string) {
@@ -54,13 +78,39 @@ export function libelleGenre(genre: string) {
     simulation: "Simulation",
     priorite: "Priorité",
     intention: "Intention",
+    erreur: "Échec",
   };
   return noms[genre] ?? genre;
+}
+
+export function libelleCouche(couche: string) {
+  const noms: Record<string, string> = {
+    thermique: "Thermique",
+    energie: "Énergie",
+    occupation: "Occupation",
+    securite: "Sécurité",
+    iot: "Connectivité",
+  };
+  return noms[couche] ?? couche;
 }
 
 export function resume(texte: string) {
   const phrase = texte.split(/(?<=\.)\s/)[0] ?? texte;
   return phrase.length > 220 ? `${phrase.slice(0, 217)}…` : phrase;
+}
+
+export function decrireAction(action: Pick<ActionPlan, "capacite" | "valeur" | "equipement_nom" | "equipement_id">) {
+  const nom = action.equipement_nom || action.equipement_id;
+  const v = Number(action.valeur);
+  switch (action.capacite) {
+    case "power": return v >= 1 ? `Allumer ${nom}` : `Éteindre ${nom}`;
+    case "setpoint": return `${nom} : consigne ${Number.isInteger(v) ? v : v.toFixed(1)} °C`;
+    case "lock": return v >= 1 ? `Verrouiller ${nom}` : `Déverrouiller ${nom}`;
+    case "water_valve": return v >= 1 ? `Ouvrir ${nom}` : `Fermer ${nom}`;
+    case "brightness": return `${nom} : luminosité ${Math.round(v)} %`;
+    case "alert": return v >= 1 ? `Déclencher ${nom}` : `Arrêter ${nom}`;
+    default: return `${nom} · ${action.capacite} → ${action.valeur}`;
+  }
 }
 
 export function lecture(equipement: Equipement) {
@@ -79,8 +129,26 @@ export function lecture(equipement: Equipement) {
     const puissance = e.power_w ? ` · ${Math.round(e.power_w)} W` : "";
     return `Allumé${puissance}`;
   }
+  if ("alert" in e) return e.alert >= 1 ? "Alerte active" : "Silencieuse";
   if ("brightness" in e) return `Luminosité ${Math.round(e.brightness)} %`;
   return "État non renseigné";
+}
+
+export function actif(equipement: Equipement) {
+  const e = equipement.etat;
+  if ("leak" in e) return e.leak >= 1;
+  if ("smoke" in e) return e.smoke >= 1;
+  if ("presence" in e) return e.presence >= 1;
+  if ("lock" in e) return e.lock >= 1;
+  if ("water_valve" in e) return e.water_valve >= 1;
+  if ("alert" in e) return e.alert >= 1;
+  if ("power" in e) return e.power >= 1;
+  if ("setpoint" in e) return Number(e.power_w || 0) > 0;
+  return false;
+}
+
+export function alarme(equipement: Equipement) {
+  return (equipement.etat.leak || 0) >= 1 || (equipement.etat.smoke || 0) >= 1;
 }
 
 export function roleEquipement(equipement: Equipement) {
@@ -93,15 +161,39 @@ export function pourcentage(valeur: number) {
   return `${Math.round(valeur * 100)} %`;
 }
 
-export const SUGGESTIONS = [
-  { genre: "intention", texte: "Je rentre à 18 h" },
-  { genre: "intention", texte: "Je pars trois heures" },
-  { genre: "intention", texte: "Sommeil" },
-  { genre: "intention", texte: "Soirée" },
-  { genre: "intention", texte: "Économiser jusqu'à 19 h" },
-  { genre: "intention", texte: "Confort" },
-  { genre: "explication", texte: "Pourquoi la climatisation fonctionne ?" },
-  { genre: "prevision", texte: "Combien vais-je consommer aujourd'hui ?" },
-  { genre: "simulation", texte: "Et si je baisse le salon ?" },
-  { genre: "priorite", texte: "Je préfère économiser" },
+export const GROUPES_SUGGESTIONS = [
+  {
+    titre: "Confort",
+    texte: "Préparer une pièce pour quelqu'un.",
+    phrases: [
+      { genre: "intention", texte: "Je rentre à 18 h" },
+      { genre: "intention", texte: "Confort" },
+      { genre: "intention", texte: "Soirée" },
+      { genre: "intention", texte: "Sommeil" },
+    ],
+  },
+  {
+    titre: "Énergie",
+    texte: "Rester dans le budget du jour.",
+    phrases: [
+      { genre: "intention", texte: "Économiser jusqu'à 19 h" },
+      { genre: "priorite", texte: "Je préfère économiser" },
+    ],
+  },
+  {
+    titre: "Anticipation",
+    texte: "Prévoir ou essayer sans rien commander.",
+    phrases: [
+      { genre: "prevision", texte: "Combien vais-je consommer aujourd'hui ?" },
+      { genre: "simulation", texte: "Et si je pars trois heures ?" },
+      { genre: "intention", texte: "Je pars trois heures" },
+    ],
+  },
+  {
+    titre: "Compréhension",
+    texte: "Relire la dernière raison calculée.",
+    phrases: [
+      { genre: "explication", texte: "Pourquoi la climatisation fonctionne ?" },
+    ],
+  },
 ];

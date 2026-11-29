@@ -85,6 +85,48 @@ class TestPorte(unittest.TestCase):
     def test_la_garde_passe_toujours(self):
         self.assertEqual(self.porte("manuel")._porte("contrainte", "en_cours", "{}", False), ("en_cours", True))
 
+    def appliquer(self, plan: dict) -> list:
+        from planner import Planificateur
+
+        class Memoire:
+            def plan(self, _plan_id):
+                return plan
+
+            def maj_plan(self, *_args, **_kwargs):
+                raise AssertionError("le statut ne doit pas changer")
+
+        class Bus:
+            def __init__(self):
+                self.envoyes = []
+
+            def commande(self, *args):
+                self.envoyes.append(args)
+
+        planificateur = Planificateur.__new__(Planificateur)
+        planificateur.memoire = Memoire()
+        planificateur.bus = Bus()
+        with self.assertRaises(ValueError):
+            planificateur.appliquer_propose("p1")
+        return planificateur.bus.envoyes
+
+    def test_appliquer_un_plan_irrealisable_n_envoie_rien(self):
+        plan = {
+            "statut": "propose",
+            "source": "intention",
+            "actions": [{"equipement_id": "salon-climatisation", "capacite": "setpoint", "valeur": 22}],
+            "trace": {"mesures": '{"incompatible": true}'},
+        }
+        self.assertEqual(self.appliquer(plan), [])
+
+    def test_appliquer_une_simulation_n_envoie_rien(self):
+        plan = {
+            "statut": "propose",
+            "source": "simulation",
+            "actions": [{"equipement_id": "salon-climatisation", "capacite": "setpoint", "valeur": 22}],
+            "trace": {"mesures": '{"incompatible": false}'},
+        }
+        self.assertEqual(self.appliquer(plan), [])
+
     def test_un_plan_irrealisable_est_reconnu(self):
         from planner import irrealisable
         self.assertTrue(irrealisable({"trace": {"mesures": '{"incompatible": true}'}}))
