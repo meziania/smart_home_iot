@@ -333,5 +333,7 @@ async def _diffuser() -> None:
 
 
 if __name__ == "__main__":
+    import os
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    # 127.0.0.1 par défaut : l'API n'a pas d'authentification. NURA_HOST=0.0.0.0 l'ouvre au réseau local.
+    uvicorn.run(app, host=os.environ.get("NURA_HOST", "127.0.0.1"), port=int(os.environ.get("NURA_PORT", "8000")))

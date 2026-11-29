@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import "./App.css";
-import { SOCKET, chargerEtat, demanderAssistant, envoyer } from "./api";
+import { API, RejetServeur, SOCKET, chargerEtat, demanderAssistant, envoyer } from "./api";
 import { AppShell } from "./components/AppShell";
 import { StatusBanner } from "./components/StatusBanner";
 import { Assistant } from "./pages/Assistant";
@@ -23,9 +23,17 @@ type Reco = {
   onend: (() => void) | null;
 };
 
-type Retour = { ton: "ok" | "danger"; texte: string } | null;
+type Retour = { ton: "ok" | "warn" | "danger"; texte: string } | null;
 
 const HORS_LIGNE = "Le copilote est injoignable. Rien n'a été envoyé.";
+const NON_CONFIRME = "Résultat non confirmé : la connexion a été perdue après l'envoi. La demande a pu être appliquée ou non. L'état sera actualisé dès le retour de la connexion.";
+const RECONFIRME = "Connexion rétablie et état actualisé. Le résultat de votre dernière action n'avait pas été confirmé : vérifiez l'état affiché avant de la relancer.";
+
+function refus(exc: RejetServeur) {
+  return exc.statut >= 500
+    ? `Erreur interne du service (HTTP ${exc.statut}) : ${exc.message} Le résultat n'est pas confirmé.`
+    : `Demande refusée par le service : ${exc.message}`;
+}
 
 export default function App() {
   const [etat, setEtat] = useState<Etat | null>(null);
@@ -49,12 +57,23 @@ export default function App() {
   const reco = useRef<Reco | null>(null);
   const enVol = useRef(false);
   const minuteur = useRef<number | undefined>(undefined);
+  const aConfirmer = useRef(false);
 
   const recevoir = useCallback((photo: Etat) => {
     setEtat(photo);
     setLien("connecte");
     setMajLe(new Date());
+    if (aConfirmer.current) {
+      aConfirmer.current = false;
+      window.clearTimeout(minuteur.current);
+      setRetour({ ton: "warn", texte: RECONFIRME });
+    }
   }, []);
+
+  const perdu = () => {
+    aConfirmer.current = true;
+    setLien("hors_ligne");
+  };
 
   const rafraichir = useCallback(async () => {
     try { recevoir(await chargerEtat()); }
@@ -102,8 +121,13 @@ export default function App() {
       await rafraichir();
       return data;
     } catch (exc) {
-      annoncer({ ton: "danger", texte: `Échec : ${exc instanceof Error ? exc.message : "la requête n'a pas abouti"}. Rien n'a changé côté maison.` });
-      await rafraichir();
+      if (exc instanceof RejetServeur) {
+        annoncer({ ton: "danger", texte: refus(exc) });
+        await rafraichir();
+      } else {
+        perdu();
+        annoncer({ ton: "warn", texte: NON_CONFIRME });
+      }
       return null;
     } finally {
       enVol.current = false;
@@ -127,7 +151,12 @@ export default function App() {
       if (lire && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(reponse.texte));
       await rafraichir();
     } catch (exc) {
-      setBulles((liste) => [...liste, { role: "nura", texte: `Pas de réponse : ${exc instanceof Error ? exc.message : "l'assistant n'a pas répondu"}. Aucune commande n'a été envoyée.`, genre: "erreur" }]);
+      if (exc instanceof RejetServeur) {
+        setBulles((liste) => [...liste, { role: "nura", texte: refus(exc), genre: "erreur" }]);
+      } else {
+        perdu();
+        setBulles((liste) => [...liste, { role: "nura", texte: "Réponse non reçue : la connexion a été perdue après l'envoi. Un plan a pu être créé ou non. L'état sera actualisé dès le retour de la connexion.", genre: "erreur" }]);
+      }
     } finally {
       enVol.current = false;
       setOccupe(false);
@@ -190,7 +219,7 @@ export default function App() {
         <StatusBanner
           ton="danger"
           titre="Hors ligne"
-          texte={etat ? `Les données affichées datent de ${majTexte}. Elles ne sont plus mises à jour et les commandes sont suspendues.` : "Le copilote ne répond pas sur 127.0.0.1:8000. Lancez le service puis attendez la reconnexion."}
+          texte={etat ? `Les données affichées datent de ${majTexte}. Elles ne sont plus mises à jour et les commandes sont suspendues.` : `Le copilote ne répond pas sur ${API}. Lancez le service puis attendez la reconnexion.`}
         />
       )}
       {retour && <StatusBanner ton={retour.ton} texte={retour.texte} />}

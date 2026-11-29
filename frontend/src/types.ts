@@ -139,6 +139,26 @@ export type Futur = {
   par_appareil?: Record<string, number>;
   courbe?: Point[];
   portee?: string;
+  depart?: Depart;
+};
+
+export type Depart = {
+  horloge: string;
+  zone_id: string;
+  budget_kwh: number;
+  deja_kwh: number;
+  reste_kwh: number;
+  exterieur_base_c: number;
+  meteo_source: string;
+  delta_exterieur: number;
+  exterieur_c: number;
+  cible_c: number;
+  temperatures_zone: Record<string, number>;
+  temperature_courbe_c: number | null;
+  reportables_allumes: string[];
+  actions_simulees: { equipement_id: string; capacite: string; valeur: number }[];
+  pas: number;
+  pas_minutes: number;
 };
 
 export type Scenario = {
@@ -149,9 +169,4 @@ export type Scenario = {
   lave: boolean;
   resultat: Futur;
   calcule_le: string;
-  horloge: string;
-  budget_kwh: number;
-  deja_kwh: number | null;
-  temperature_zone: number | null;
-  lave_allume: boolean;
 };

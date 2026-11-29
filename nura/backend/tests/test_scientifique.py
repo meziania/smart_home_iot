@@ -1,5 +1,9 @@
+import sys
 import unittest
 from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from mpc import gains_horaires, resoudre
 from preferences import PROFILS, comparer
@@ -132,6 +136,47 @@ class TestPorte(unittest.TestCase):
         self.assertTrue(irrealisable({"trace": {"mesures": '{"incompatible": true}'}}))
         self.assertFalse(irrealisable({"trace": {"mesures": '{"incompatible": false}'}}))
         self.assertFalse(irrealisable({"source": "simulation", "trace": None}))
+
+
+class TestFuturLab(unittest.TestCase):
+    def test_depart_correspond_aux_entrees_du_simulateur(self):
+        from unittest import mock
+        import simulate
+        from core import Nura
+
+        equipements = [
+            {"id": "salon-climatisation", "nom": "Climatisation salon", "zone_id": "salon", "deferrable": False,
+             "capacites": [{"nom": "setpoint", "commandable": True}], "etat": {"setpoint": 20.0, "temperature": 23.4}},
+            {"id": "cuisine-lave-vaisselle", "nom": "Lave-vaisselle", "zone_id": "cuisine", "deferrable": True,
+             "nominal_w": 1200, "capacites": [{"nom": "power", "commandable": True}], "etat": {"power": 1, "power_w": 1200}},
+        ]
+
+        class Twin:
+            zones = [{"id": "salon"}, {"id": "cuisine"}]
+            maison = {"budget_kwh": 8.0, "deja_kwh": 6.4}
+
+            def liste(self):
+                return equipements
+
+        class Horloge:
+            def now(self):
+                return datetime(2026, 11, 24, 7, 39)
+
+        nura = Nura.__new__(Nura)
+        nura.twin = Twin()
+        nura.horloge = Horloge()
+        with mock.patch.object(simulate, "lire_meteo", return_value={"exterieur_c": 18.6, "source": "Casablanca"}):
+            resultat = nura.explorer("salon", 22, False, -2)
+        depart = resultat["depart"]
+        self.assertEqual(depart["exterieur_base_c"], 18.6)
+        self.assertEqual(depart["exterieur_c"], 16.6)
+        self.assertEqual(depart["deja_kwh"], 6.4)
+        self.assertEqual(depart["temperatures_zone"], {"salon-climatisation": 23.4})
+        self.assertEqual(depart["reportables_allumes"], ["Lave-vaisselle"])
+        self.assertEqual(depart["temperature_courbe_c"], 23.4)
+        attendu = simulate.derouler(equipements, depart["actions_simulees"], 16.6, pas=96, cibles={"salon": 22.0})
+        self.assertEqual(resultat["kwh"], attendu["kwh"])
+        self.assertEqual(resultat["courbe"], attendu["courbe"])
 
 
 if __name__ == "__main__":

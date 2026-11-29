@@ -257,10 +257,40 @@ class Nura:
                 actions.append({"equipement_id": equipement["id"], "capacite": "setpoint", "valeur": float(consigne)})
             if equipement.get("deferrable") and not lave and float(equipement["etat"].get("power", 0) or 0) == 1:
                 actions.append({"equipement_id": equipement["id"], "capacite": "power", "valeur": 0})
-        dehors = lire_meteo()["exterieur_c"] + float(delta_exterieur)
+        meteo = lire_meteo()
+        dehors = meteo["exterieur_c"] + float(delta_exterieur)
         cibles = {zone_id: float(consigne)}
+        budget = float(self.twin.maison["budget_kwh"])
+        deja = float(self.twin.maison["deja_kwh"])
+        reste = budget - deja
+        temperatures = {
+            e["id"]: round(float(e["etat"]["temperature"]), 2)
+            for e in equipements if e["zone_id"] == zone_id and e["etat"].get("temperature") is not None
+        }
+        depart = {
+            "horloge": self.horloge.now().isoformat(),
+            "zone_id": zone_id,
+            "budget_kwh": budget,
+            "deja_kwh": deja,
+            "reste_kwh": round(reste, 2),
+            "exterieur_base_c": meteo["exterieur_c"],
+            "meteo_source": meteo["source"],
+            "delta_exterieur": float(delta_exterieur),
+            "exterieur_c": round(dehors, 1),
+            "cible_c": float(consigne),
+            "temperatures_zone": temperatures,
+            "temperature_courbe_c": None,
+            "reportables_allumes": [
+                e["nom"] for e in equipements
+                if e.get("deferrable") and float(e["etat"].get("power", 0) or 0) == 1
+            ],
+            "actions_simulees": [dict(a) for a in actions],
+            "pas": 96,
+            "pas_minutes": 15,
+        }
         futur = derouler(equipements, actions, dehors, pas=96, cibles=cibles)
-        reste = float(self.twin.maison["budget_kwh"]) - float(self.twin.maison["deja_kwh"])
+        if futur.get("courbe"):
+            depart["temperature_courbe_c"] = futur["courbe"][0]["temperature"]
         return {
             "simulation": True,
             "mqtt": False,
@@ -272,6 +302,7 @@ class Nura:
             "par_appareil": futur.get("par_appareil", {}),
             "courbe": futur.get("courbe") or [],
             "portee": "Température du salon et kWh cumulés sur 24 h simulées. Ce n'est pas une commande.",
+            "depart": depart,
         }
 
     def repondre(self, texte: str) -> dict:

@@ -1,22 +1,39 @@
 import { useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { Etat, Scenario } from "../types";
-import { calculerFutur } from "../api";
-import { consigneReglable, heure, temperatureZone } from "../format";
+import type { Depart, Etat, Scenario } from "../types";
+import { RejetServeur, calculerFutur } from "../api";
+import { consigneReglable, heure } from "../format";
 import { ForecastChart } from "../components/ForecastChart";
 import { MetricCard } from "../components/MetricCard";
 
 const CIBLE_PAR_DEFAUT = 21;
 
-function differences(a: Scenario, b: Scenario) {
+function memes(a: number[], b: number[]) {
+  return a.length === b.length && a.every((valeur, index) => Math.abs(valeur - b[index]) <= 0.2);
+}
+
+function differences(a: Depart | undefined, b: Depart | undefined) {
+  if (!a || !b) return ["conditions de départ inconnues"];
   const ecarts: string[] = [];
-  if (a.zone !== b.zone) ecarts.push("pièce");
+  if (a.zone_id !== b.zone_id) ecarts.push("pièce");
   if (a.budget_kwh !== b.budget_kwh) ecarts.push("budget");
   if (a.deja_kwh !== b.deja_kwh) ecarts.push("kWh déjà comptés");
-  if (a.lave_allume !== b.lave_allume) ecarts.push("état du lave-vaisselle");
-  if (a.temperature_zone != null && b.temperature_zone != null && Math.abs(a.temperature_zone - b.temperature_zone) > 0.2) ecarts.push("température de départ");
-  if (Math.abs((a.resultat.exterieur_c - a.delta) - (b.resultat.exterieur_c - b.delta)) > 0.1) ecarts.push("météo de base");
+  if (a.reportables_allumes.join() !== b.reportables_allumes.join()) ecarts.push("appareils reportables allumés");
+  if (!memes(Object.values(a.temperatures_zone), Object.values(b.temperatures_zone))) ecarts.push("température de départ");
+  if (Math.abs(a.exterieur_base_c - b.exterieur_base_c) > 0.1) ecarts.push("météo de base");
   return ecarts;
+}
+
+function texteDepart(depart: Depart, nomEquipement: (id: string) => string) {
+  const temperatures = Object.entries(depart.temperatures_zone);
+  const air = temperatures.length
+    ? temperatures.map(([id, valeur]) => `${nomEquipement(id)} ${valeur.toFixed(1)} °C`).join(", ")
+    : "aucune sonde dans la pièce";
+  const reportables = depart.reportables_allumes.length ? depart.reportables_allumes.join(", ") : "aucun";
+  return `Horloge maison ${heure(depart.horloge)}. Budget ${depart.budget_kwh} kWh, déjà compté ${depart.deja_kwh} kWh, reste ${depart.reste_kwh} kWh. `
+    + `Air : ${air}. Courbe partant de ${depart.temperature_courbe_c ?? "?"} °C (salon). `
+    + `Météo ${depart.meteo_source} ${depart.exterieur_base_c} °C, variation ${depart.delta_exterieur > 0 ? "+" : ""}${depart.delta_exterieur} °C. `
+    + `Cible ${depart.cible_c} °C. Reportables allumés : ${reportables}. ${depart.pas} pas de ${depart.pas_minutes} min.`;
 }
 
 export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; piece: string; horsLigne: boolean; onPiece: (id: string) => void }) {
@@ -32,37 +49,29 @@ export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; pie
   const courant = scenarios[0];
   const perime = courant != null && (courant.zone !== piece || (reglable && courant.consigne !== consigne) || courant.delta !== delta || courant.lave !== lave);
   const nomZone = (id: string) => etat.zones.find((zone) => zone.id === id)?.nom ?? id;
+  const nomEquipement = (id: string) => etat.equipements.find((e) => e.id === id)?.nom ?? id;
 
   const essayer = async () => {
     if (enVol.current || horsLigne) return;
     enVol.current = true;
     setOccupe(true);
     setErreur("");
-    const cible = reglable ? consigne : CIBLE_PAR_DEFAUT;
-    const depart = {
-      calcule_le: new Date().toISOString(),
-      horloge: etat.clock.iso,
-      budget_kwh: etat.maison.budget_kwh,
-      deja_kwh: etat.prevision.deja_kwh ?? etat.maison.deja_kwh ?? null,
-      temperature_zone: temperatureZone(etat.equipements, piece),
-      lave_allume: laveAllume,
-    };
     try {
-      const resultat = await calculerFutur({ zone_id: piece, consigne: cible, lave, delta_exterieur: delta });
-      setScenarios((liste) => [{ id: crypto.randomUUID(), zone: piece, consigne: reglable ? consigne : null, delta, lave, resultat, ...depart }, ...liste].slice(0, 4));
+      const resultat = await calculerFutur({ zone_id: piece, consigne: reglable ? consigne : CIBLE_PAR_DEFAUT, lave, delta_exterieur: delta });
+      setScenarios((liste) => [{ id: crypto.randomUUID(), zone: piece, consigne: reglable ? consigne : null, delta, lave, resultat, calcule_le: new Date().toISOString() }, ...liste].slice(0, 4));
     } catch (exc) {
-      setErreur(`Échec du calcul : ${exc instanceof Error ? exc.message : "le service n'a pas répondu"}. Aucun scénario ajouté.`);
+      setErreur(exc instanceof RejetServeur
+        ? `Calcul refusé par le service : ${exc.message}`
+        : "Calcul non reçu : la connexion a été perdue. Une simulation ne commande aucun appareil ; relancez le calcul une fois reconnecté.");
     } finally {
       enVol.current = false;
       setOccupe(false);
     }
   };
 
-  const barres = Object.entries(courant?.resultat.par_appareil ?? {}).map(([id, kwh]) => ({
-    nom: etat.equipements.find((item) => item.id === id)?.nom ?? id,
-    kwh,
-  }));
-  const ecarts = courant ? [...new Set(scenarios.slice(1).flatMap((s) => differences(courant, s)))] : [];
+  const barres = Object.entries(courant?.resultat.par_appareil ?? {}).map(([id, kwh]) => ({ nom: nomEquipement(id), kwh }));
+  const ecarts = courant ? [...new Set(scenarios.slice(1).flatMap((s) => differences(courant.resultat.depart, s.resultat.depart)))] : [];
+  const depart = courant?.resultat.depart;
 
   return (
     <section className="page">
@@ -83,8 +92,8 @@ export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; pie
             ))}
           </div>
           {!reglable && <p className="warn petit">Aucun équipement de {nomZone(piece)} ne règle une consigne. La simulation garde {CIBLE_PAR_DEFAUT} °C comme cible de confort, sans action thermique.</p>}
-          <label className="case"><input type="checkbox" checked={lave} onChange={(event) => setLave(event.target.checked)} /> Laisser tourner le lave-vaisselle</label>
-          <p className="muted petit">{laveAllume ? "Le lave-vaisselle est allumé maintenant. Décoché, la simulation l'éteint." : "Le lave-vaisselle est éteint maintenant : cette case ne change rien au résultat."}</p>
+          <label className="case"><input type="checkbox" checked={lave} onChange={(event) => setLave(event.target.checked)} /> Laisser tourner les appareils reportables</label>
+          <p className="muted petit">{laveAllume ? "Un appareil reportable est allumé maintenant. Décoché, la simulation l'éteint." : "Aucun appareil reportable n'est allumé maintenant : cette case ne change rien au résultat."}</p>
           <label>Variation météo {delta > 0 ? `+${delta}` : delta} °C
             <input type="range" min={-4} max={4} step={1} value={delta} aria-label="Variation météo" onChange={(event) => setDelta(Number(event.target.value))} />
           </label>
@@ -99,14 +108,16 @@ export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; pie
           {courant && (
             <>
               <p className="muted petit">
-                {nomZone(courant.zone)} · {courant.consigne == null ? "sans consigne réglable" : `consigne ${courant.consigne} °C`} · calculé à {heure(courant.calcule_le)} (horloge maison {heure(courant.horloge)}).
-                Départ : {courant.deja_kwh ?? "inconnu"} kWh déjà comptés sur {courant.budget_kwh} kWh, air {courant.temperature_zone == null ? "non mesuré" : `${courant.temperature_zone.toFixed(1)} °C`}, lave-vaisselle {courant.lave_allume ? "allumé" : "éteint"}.
+                {nomZone(courant.zone)} · {courant.consigne == null ? "sans consigne réglable" : `consigne ${courant.consigne} °C`} · calculé à {heure(courant.calcule_le)}.
               </p>
+              {depart
+                ? <p className="muted petit"><strong>Conditions utilisées par le simulateur.</strong> {texteDepart(depart, nomEquipement)}</p>
+                : <p className="warn petit">Le service n'a pas renvoyé ses conditions de départ. Redémarrez le backend pour les obtenir.</p>}
               <div className="metrics compact">
                 <MetricCard label="kWh futurs (24 h)" valeur={`${courant.resultat.kwh} kWh`} />
                 <MetricCard label="Marge sur le budget restant" valeur={`${courant.resultat.marge_kwh} kWh`} detail={courant.resultat.respecte_budget ? "Dans le budget" : "Dépasse le budget"} />
                 <MetricCard label="Inconfort" valeur={courant.resultat.inconfort_ch == null ? "inconnu" : `${courant.resultat.inconfort_ch} °C·h`} />
-                <MetricCard label="Extérieur utilisé" valeur={`${courant.resultat.exterieur_c} °C`} detail={`Météo de base ${(courant.resultat.exterieur_c - courant.delta).toFixed(1)} °C`} />
+                <MetricCard label="Extérieur utilisé" valeur={`${courant.resultat.exterieur_c} °C`} detail={depart ? `Météo de base ${depart.exterieur_base_c} °C (${depart.meteo_source})` : undefined} />
               </div>
               <p className="muted petit">MQTT : {courant.resultat.mqtt ? "une commande serait partie" : "aucune commande"}.</p>
               {barres.length > 0 && (
@@ -137,14 +148,17 @@ export function FutureLab({ etat, piece, horsLigne, onPiece }: { etat: Etat; pie
           <h2>Comparaison</h2>
           {ecarts.length > 0 && <p className="annonce warn">Conditions de départ différentes ({ecarts.join(", ")}). La comparaison directe n'est pas équitable.</p>}
           <div className="comparer">
-            {scenarios.map((scenario, index) => (
-              <article key={scenario.id} className={`carte ${index === 0 ? "choix actif" : ""}`}>
-                <h3>{nomZone(scenario.zone)} · {scenario.consigne == null ? "sans consigne" : `${scenario.consigne} °C`}</h3>
-                <p><strong>{scenario.resultat.kwh} kWh</strong> futurs · marge {scenario.resultat.marge_kwh} kWh</p>
-                <p className="muted petit">Inconfort {scenario.resultat.inconfort_ch ?? "inconnu"} °C·h · météo {scenario.delta > 0 ? `+${scenario.delta}` : scenario.delta} °C · lave-vaisselle {scenario.lave ? "laissé" : "coupé si allumé"}.</p>
-                <p className="muted petit">Calculé à {heure(scenario.calcule_le)} · départ {scenario.deja_kwh ?? "?"} / {scenario.budget_kwh} kWh.</p>
-              </article>
-            ))}
+            {scenarios.map((scenario, index) => {
+              const d = scenario.resultat.depart;
+              return (
+                <article key={scenario.id} className={`carte ${index === 0 ? "choix actif" : ""}`}>
+                  <h3>{nomZone(scenario.zone)} · {scenario.consigne == null ? "sans consigne" : `${scenario.consigne} °C`}</h3>
+                  <p><strong>{scenario.resultat.kwh} kWh</strong> futurs · marge {scenario.resultat.marge_kwh} kWh</p>
+                  <p className="muted petit">Inconfort {scenario.resultat.inconfort_ch ?? "inconnu"} °C·h · extérieur {scenario.resultat.exterieur_c} °C · reportables {scenario.lave ? "laissés" : "coupés si allumés"}.</p>
+                  <p className="muted petit">{d ? `Horloge ${heure(d.horloge)} · départ ${d.deja_kwh} / ${d.budget_kwh} kWh · courbe à ${d.temperature_courbe_c ?? "?"} °C` : "Conditions de départ non renvoyées"}.</p>
+                </article>
+              );
+            })}
           </div>
         </>
       )}
